@@ -12,13 +12,34 @@ performers = []
 
 [jazz]
 artists = []
-# Also show "very big names everyone likes", even if you don't play them:
-# a gig counts as a big name when the act has at least this many Deezer fans.
-big_name_fans = 100000
+# The legends: gigs by (or tributes to) these always make the jazz page. Edit freely.
+legends = [
+  # living greats
+  "Herbie Hancock", "Pat Metheny", "Brad Mehldau", "Gregory Porter", "Kamasi Washington",
+  "Snarky Puppy", "Esperanza Spalding", "Robert Glasper", "Christian McBride", "Ron Carter",
+  "Charles Lloyd", "Joshua Redman", "John Scofield", "Bill Frisell", "Marcus Miller",
+  "Stanley Clarke", "Dave Holland", "John McLaughlin", "Jan Garbarek", "Avishai Cohen",
+  "Tigran Hamasyan", "Hiromi", "Cécile McLorin Salvant", "Jacob Collier", "Melody Gardot",
+  "Dee Dee Bridgewater", "Diana Krall", "Norah Jones", "Jamie Cullum", "Wynton Marsalis",
+  "Branford Marsalis", "Marc Ribot", "Yellowjackets", "Soft Machine", "Makaya McCraven",
+  # London scene
+  "Ezra Collective", "Nubya Garcia", "Shabaka Hutchings", "Shabaka", "Theon Cross", "Moses Boyd",
+  "Yussef Dayes", "Alfa Mist", "Kokoroko", "Courtney Pine", "Soweto Kinch",
+  # Arab and Middle-Eastern jazz
+  "Ibrahim Maalouf", "Anouar Brahem", "Dhafer Youssef", "Rabih Abou-Khalil", "Yazz Ahmed",
+  "Ziad Rahbani", "Tarek Yamani",
+  # blues
+  "Buddy Guy", "Taj Mahal", "Robert Cray", "Keb' Mo'", "Christone Kingfish Ingram", "Gary Clark Jr.",
+  # tribute nights
+  "Miles Davis", "John Coltrane", "Alice Coltrane", "Duke Ellington", "Ella Fitzgerald",
+  "Nina Simone", "Billie Holiday", "Chet Baker", "Bill Evans", "Thelonious Monk",
+  "Charles Mingus", "Dave Brubeck", "Sarah Vaughan", "Herbie Mann",
+]
 
 [nightout]
 # From your message; Spotify will confirm the exact names once connected.
-artists = ["Dusky", "WAX", "O'Flynn", "Laurence Guy", "Joy Orbison", "Model Man", "Soul Wun"]
+artists = ["Dusky", "WAX", "O'Flynn", "Laurence Guy", "Joy Orbison", "Model Man", "Soul Wun",
+           "SoulFreakah", "St Germain", "Nicola Cruz", "Sarah Bass"]
 
 [ignore]
 # Artist names that cause wrong matches (e.g. a band called "Sunday").
@@ -27,3 +48,6 @@ artists = []
 [deezer_ids]
 # When a name is shared by several artists, the right one on Deezer (used for "similar artists").
 "WAX" = 14309919          # René Pawlowitz's techno alias, not the German rapper
+"SoulFreakah" = 70878922
+"St Germain" = 1469025
+"Nicola Cruz" = 4770770

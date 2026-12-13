@@ -9,7 +9,7 @@ guides, ranks what it finds against a taste profile, and republishes the site.
 | Page | What gets on it |
 |---|---|
 | Classical | Concerts whose programme includes favourite composers or performers |
-| Jazz & blues | Gigs by favourite or similar artists, plus very big names |
+| Jazz & blues | Gigs by favourite or similar artists, plus a short list of legends (and tributes to them) |
 | Night out | Club nights with favourite or similar DJs |
 | Guaranteed greatness | The surest picks from every page |
 | Theatre | A curated list of plays with great reviews or notable casts |
@@ -28,10 +28,9 @@ guides, ranks what it finds against a taste profile, and republishes the site.
 | `scanner/taste.py` | Combines Spotify, `taste.toml` and Deezer's related-artists data |
 | `scanner/scan.py` | Visits every venue (`--try URL --reader NAME` tests one) |
 | `scanner/readers/` | One small reader per website that needs one |
-| `scanner/enrich.py` | Deezer fan counts, used to spot very big names |
 | `scanner/build.py` | Picks what matches and writes the static pages to `site/` |
 | `static/` | Stylesheet, filter script and photographs (credits in `static/photos/credits.json`) |
-| `.github/workflows/publish.yml` | The daily job: Spotify → taste → scan → enrich → build → publish |
+| `.github/workflows/publish.yml` | The daily job: Spotify → taste → scan → build → publish |
 
 Generated data (`data/`, `site/`) and local credentials (`.spotify.json`) are not stored in
 the repository. Listening data is never published; only artists matching a listed event
@@ -39,7 +38,7 @@ appear on the site.
 
 Standard library Python 3.11+ only. To preview locally, from the repository folder:
 
-    python3 scanner/taste.py && python3 scanner/scan.py && python3 scanner/enrich.py
+    python3 scanner/taste.py && python3 scanner/scan.py
     python3 scanner/build.py
     open site/index.html
 

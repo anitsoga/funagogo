@@ -38,8 +38,6 @@ jobs:
         run: python scanner/taste.py
       - name: Check every place for events
         run: python scanner/scan.py
-      - name: Look up big names and film reviews
-        run: python scanner/enrich.py
       - name: Build the pages
         run: python scanner/build.py
       - uses: actions/configure-pages@v5

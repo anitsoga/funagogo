@@ -109,6 +109,11 @@ class Fans:
         return {"name": a["name"], "why": a.get("why", ""), "tier": tier, "score": a["score"]}
 
 
+LEGENDS = None   # set in main(): the jazz legends list from taste.toml
+TRIBUTE = re.compile(r"(?i:celebrat\w*|tribute to|music of|songs of|mind of|honou?ring|remembering|centenary of|"
+                     r"anniversary of)\s+((?:[A-Z][\w'’.\-]*\s?){1,4})")
+
+
 class Composers:
     def __init__(self, composers: list[dict]):
         self.items = [(c, re.compile(r"(?<!\w)(?:" + "|".join(re.escape(s) for s in c["spellings"]) + r")(?!\w)"))
@@ -176,7 +181,6 @@ def stars(rating: float) -> str:
 def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dict]:
     """The events on this page you'd like, each with a score, stickers and filter keys."""
     picked = []
-    big_bar = TASTE.get("jazz", {}).get("big_name_fans", 100000)
     for ev in page["events"]:
         names = [ev["title"], *ev.get("performers", [])]
         st, keys, score, great = [], [], 0.0, False
@@ -201,10 +205,12 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
                 score, st, keys = fan["score"], [fan_sticker(fan)], [fan["tier"]]
                 great = fan["tier"] == "top"
             elif page["slug"] == "jazz":
-                fan_count = max((enrich.get("fans", {}).get(norm(n).lower(), 0) for n in acts_of(ev)), default=0)
-                if fan_count >= big_bar:
-                    score, keys = 0.8, ["big"]
-                    st = [sticker("★ Big name", "big", f"{fan_count / 1000:.0f}k fans on Deezer")]
+                # the legend must be the act, or the subject of a tribute — not a name-drop
+                tributes = TRIBUTE.findall(ev.get("details", "")[:240])
+                legend = LEGENDS.match([ev["title"], *ev.get("performers", []), *tributes])
+                if legend:
+                    score, keys = 1.0, ["big"]
+                    st = [sticker(f"★ {legend['name']}", "big")]
         elif page["slug"] == "theatre":
             if "musical" in [t.lower() for t in ev.get("tags", [])]:
                 continue
@@ -221,6 +227,22 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
         picked.append({**ev, "kind": "run" if is_run(ev) else "event", "score": score,
                        "stickers": st, "keys": keys, "great": great, "new": is_new(ev)})
     return picked
+
+
+def fan_of(item: dict) -> str | None:
+    return next((s["text"] for s in item.get("stickers", []) if s["kind"] in ("top", "listen", "similar")), None)
+
+
+def night_keys(item: dict) -> list[tuple]:
+    """Ways to recognise the same night: same title, same act, or same venue on the same date."""
+    d = item["start"][:10]
+    venue = slug((item.get("venue") if item.get("listing") else item.get("place")) or "").split("-")[0]
+    keys = [(slug(item["title"]), d)]
+    if fan_of(item):
+        keys.append((fan_of(item), d))
+    if venue:
+        keys.append(("@" + venue, d))
+    return keys
 
 
 def acts_of(ev: dict) -> list[str]:
@@ -374,7 +396,7 @@ def item_list(items: list[dict], by_month: bool = True) -> str:
 
 def chips(items: list[dict]) -> str:
     labels = {"top": "♫ Your favourites", "listen": "♫ You listen to", "similar": "≈ Similar to yours",
-              "big": "★ Big names", "must": "Must see", "new": "New", "repertory": "Your cinemas",
+              "big": "★ Legends", "must": "Must see", "new": "New", "repertory": "Your cinemas",
               "release": "New releases"}
     counts = Counter(k for i in items for k in i.get("keys", []) + (["new"] if i.get("new") else []))
     for i in items:                                      # composer chips use the composer's name
@@ -500,8 +522,10 @@ def home_body(pages: dict[str, dict], picks: dict[str, list]) -> str:
 # ---------------------------------------------------------------- main
 
 def main() -> None:
+    global LEGENDS
     t = taste.load()
     fans = Fans(t.get("artists", []))
+    LEGENDS = Fans([{"name": n, "score": 1.0, "source": "legend"} for n in TASTE.get("jazz", {}).get("legends", [])])
     composers = Composers(t.get("composers", []))
     enrich_file = ROOT / "data" / "enrich.json"
     enrich = json.loads(enrich_file.read_text()) if enrich_file.exists() else {}
@@ -528,15 +552,18 @@ def main() -> None:
     for p in ("jazz", "nightout", "gigs"):
         kept: dict[tuple, dict] = {}
         for i in picks.get(p, []):
-            fan = next((s["text"] for s in i["stickers"] if s["kind"] in ("top", "listen", "similar")), None)
-            key = (fan, i["start"][:10]) if fan else (slug(i["title"]), i["start"][:16])
-            if key not in kept or (kept[key].get("listing") and not i.get("listing")):
-                kept[key] = i
-        picks[p] = list(kept.values())
+            keys = night_keys(i) if p != "jazz" else [(fan_of(i) or slug(i["title"]), i["start"][:10])]
+            old = next((kept[k] for k in keys if k in kept), None)
+            if old is None or (old.get("listing") and not i.get("listing")):
+                for k in (night_keys(old) if old and p != "jazz" else []):
+                    kept.pop(k, None)
+                for k in keys:
+                    kept[k] = i
+        picks[p] = list({id(i): i for i in kept.values()}.values())
 
     # "Other gigs" = gigs not already on a music page
-    seen = {(slug(i["title"]), i["start"][:10]) for p in ("classical", "jazz", "nightout") for i in picks.get(p, [])}
-    picks["gigs"] = [i for i in picks.get("gigs", []) if (slug(i["title"]), i["start"][:10]) not in seen]
+    seen = {k for p in ("classical", "jazz", "nightout") for i in picks.get(p, []) for k in night_keys(i)}
+    picks["gigs"] = [i for i in picks.get("gigs", []) if not seen & set(night_keys(i))]
     everything = [i for p, its in picks.items() for i in its]
     picks["greatness"] = sorted((i for i in everything if i.get("great")), key=lambda i: i["start"])
     picks["new"] = sorted((i for i in everything if i.get("new")), key=lambda i: i["start"])
