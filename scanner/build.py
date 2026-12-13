@@ -52,18 +52,36 @@ JAZZY = re.compile(
     r"|septet|nonet|saxophon\w*|sax|trumpet\w*|trombon\w*|double bass|upright bass|hammond|boogie)\b", re.I)
 
 
-def jazz_ok(ev: dict, mixed: bool) -> bool:
-    """Is this really a jazz/blues gig? (Mixed venues must say so; jazz rooms are trusted.)"""
+JAZZ_WORD = re.compile(r"\b(?:jazz|blues|bebop|be-bop|swing|big band|bossa|hard bop|boogie)", re.I)
+NOT_JAZZ = re.compile(
+    r"\b(?:rap|rapper|hip[- ]?hop|grime|drill|latin|salsa|reggaeton|cumbia|bachata|dub|reggae|dancehall"
+    r"|lovers rock|ska|afrobeats?|r&b|rnb|pop|rock|indie|folk|country|punk|metal|gospel|motown|soul|funk)", re.I)
+
+
+def tagline(ev: dict) -> str:
+    """Title + the opening line of the blurb, where venues say what genre it is."""
+    d = ev.get("details", "")
+    first = d.split(". ", 1)[0] if ". " in d[:160] else d[:100]
+    text = ev["title"] + " " + first
+    return re.sub(r"jazz\s*caf[eé]|ronnie scott'?s|pizza ?express (?:jazz club|live)", " ", text, flags=re.I)
+
+
+def is_electronic(ev: dict) -> bool:
     text = " ".join([ev.get("details", ""), *ev.get("performers", [])])
-    hits = {m.lower() for m in ELECTRONIC.findall(text)}
-    if ELECTRONIC.search(ev["title"]) or len(hits) >= 2 or (mixed and hits):
+    return bool(ELECTRONIC.search(ev["title"])) or len({m.lower() for m in ELECTRONIC.findall(text)}) >= 2
+
+
+def jazz_ok(ev: dict, mixed: bool, tribute: bool = False) -> bool:
+    """Only jazz and blues. Mixed venues must say so in the tagline; jazz rooms are trusted unless
+    their tagline names another genre. A tribute to one of your legends counts as jazz."""
+    if is_electronic(ev) or (mixed and ELECTRONIC.search(ev.get("details", ""))):
         return False
-    # the venue's own name ("Jazz Cafe") is not a sign the gig is jazz
-    # mixed venues: judge by the title and the opening of the blurb (its genre tagline), not
-    # a passing mention further down
-    lead = ev["title"] + " " + ev.get("details", "")[:160]
-    plain = re.sub(r"jazz\s*caf[eé]|ronnie scott'?s|pizza ?express (?:jazz club|live)", " ", lead, flags=re.I)
-    return not mixed or bool(JAZZY.search(plain))
+    if tribute:
+        return True
+    tag = tagline(ev)
+    if JAZZ_WORD.search(tag):
+        return True
+    return not mixed and not NOT_JAZZ.search(tag)
 
 
 MOVIE_BAR = float(CONFIG.get("film_rating_bar", 4.0))      # mainstream films need this /5
@@ -195,19 +213,22 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
             great = score >= 4
         elif page["slug"] in ("jazz", "nightout", "gigs"):
             fan = fans.match(names)
-            if page["slug"] == "jazz" and not jazz_ok(ev, ev.get("mixed", False)):
-                if fan:       # an electronic night by someone you like: it belongs on Night out
-                    picked.append({**ev, "page": "nightout", "kind": "event", "score": fan["score"],
-                                   "stickers": [fan_sticker(fan)], "keys": [fan["tier"]],
-                                   "great": fan["tier"] == "top", "new": is_new(ev), "reroute": True})
-                continue
+            legend = None
+            if page["slug"] == "jazz":
+                tributes = TRIBUTE.findall(ev.get("details", "")[:240])
+                legend = LEGENDS.match([ev["title"], *ev.get("performers", []), *tributes])
+                if not jazz_ok(ev, ev.get("mixed", False), tribute=bool(legend)):
+                    if fan:   # not jazz: electronic -> Night out, anything else -> Other gigs
+                        picked.append({**ev, "page": "nightout" if is_electronic(ev) else "gigs",
+                                       "kind": "event", "score": fan["score"], "stickers": [fan_sticker(fan)],
+                                       "keys": [fan["tier"]], "great": fan["tier"] == "top",
+                                       "new": is_new(ev), "reroute": True})
+                    continue
             if fan:
                 score, st, keys = fan["score"], [fan_sticker(fan)], [fan["tier"]]
                 great = fan["tier"] == "top"
             elif page["slug"] == "jazz":
                 # the legend must be the act, or the subject of a tribute — not a name-drop
-                tributes = TRIBUTE.findall(ev.get("details", "")[:240])
-                legend = LEGENDS.match([ev["title"], *ev.get("performers", []), *tributes])
                 if legend:
                     score, keys = 1.0, ["big"]
                     st = [sticker(f"★ {legend['name']}", "big")]
@@ -543,10 +564,26 @@ def main() -> None:
         pages[p] = load_page(p)
         picks[p] = pick_movies(pages[p], enrich) if p == "movies" else pick(pages[p], fans, composers, enrich)
 
-    # electronic nights found at jazz venues move to Night out
+    # non-jazz found at jazz venues goes to Night out (electronic) or Other gigs
     moved = [i for i in picks.get("jazz", []) if i.get("reroute")]
     picks["jazz"] = [i for i in picks.get("jazz", []) if not i.get("reroute")]
-    picks["nightout"] = picks.get("nightout", []) + moved
+    for i in moved:
+        picks.setdefault(i["page"], []).append(i)
+    # gigs at London clubs, electronic gigs, and gigs by your DJs belong on Night out
+    clubs = [slug(c) for c in tomllib.loads((ROOT / "sources" / "nightout.toml").read_text())
+             .get("section", {}).get("clubs", [])]
+    djs = {norm(n).lower() for n in TASTE.get("nightout", {}).get("artists", [])}
+
+    def night_material(i: dict) -> bool:
+        venue = slug(" ".join([i.get("venue", ""), i.get("place", "")]))
+        fan = next((s for s in i.get("stickers", []) if s["kind"] in ("top", "listen", "similar")), None)
+        by_dj = fan and (norm(fan["text"][2:]).lower() in djs or
+                         norm(fan["why"].removeprefix("similar to ")).lower() in djs)
+        return any(c and c in venue for c in clubs) or is_electronic(i) or bool(by_dj)
+
+    to_night = [i for i in picks.get("gigs", []) if night_material(i)]
+    picks["gigs"] = [i for i in picks.get("gigs", []) if not night_material(i)]
+    picks["nightout"] = picks.get("nightout", []) + [{**i, "page": "nightout"} for i in to_night]
 
     # the same night listed twice (the club's own page and a gig guide): keep the club's
     for p in ("jazz", "nightout", "gigs"):
