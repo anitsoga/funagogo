@@ -74,3 +74,11 @@ tags   = ["blues"]
 # - Ronnie Scott's (ronniescotts.co.uk): every page, feed and sitemap is behind a Cloudflare
 #   "Just a moment..." check that refuses scripts, and it sells its own tickets.
 # - Kansas Smitty's (Broadway Market): its website has expired and listings say it has closed.
+
+[[place]]
+name   = "London Jazz List"
+scan   = "https://londonjazzlist.co.uk/"
+reader = "londonjazzlist"
+link   = "https://londonjazzlist.co.uk/gigs.html"
+listing = true          # a gig guide: covers Ronnie Scott's, East Side, The Crypt, Crazy Coqs and more
+tags   = ["jazz"]

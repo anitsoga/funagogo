@@ -123,11 +123,11 @@ def collect(online: bool = True) -> dict:
 
     for name in cfg.get("classical", {}).get("composers", []):
         key = composer_key(name) or name
-        add_composer(key, 2.0, "on your list")
+        add_composer(key, 2.0, "")
     for section in ("classical", "jazz", "nightout"):
         block = cfg.get(section, {})
         for name in block.get("performers", []) + block.get("artists", []):
-            add_artist(name, 2.5, "on your list", "taste")
+            add_artist(name, 2.5, "", "taste")
 
     similar_from = sorted(artists.values(), key=lambda a: -a["score"])[:SIMILAR_FROM]
     pinned = cfg.get("deezer_ids", {})

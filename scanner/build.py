@@ -255,7 +255,7 @@ def stickers_html(item: dict) -> str:
     out = []
     for s in item.get("stickers", []):
         out.append(f'<span class="sticker {s["kind"]}">{esc(s["text"])}</span>')
-        if s["why"]:
+        if s["why"] and s["why"] != "on your list":
             out.append(f'<span class="why">{esc(s["why"])}</span>')
     if item.get("new"):
         out.append('<span class="sticker new">New</span>')
