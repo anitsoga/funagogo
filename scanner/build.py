@@ -650,7 +650,9 @@ def main() -> None:
     seen = {k for p in ("classical", "jazz", "nightout") for i in picks.get(p, []) for k in night_keys(i)}
     picks["gigs"] = [i for i in picks.get("gigs", []) if not seen & set(night_keys(i))]
     everything = [i for p, its in picks.items() for i in its]
-    picks["greatness"] = sorted((i for i in everything if i.get("great")), key=lambda i: i["start"])
+    # Greatness is gigs only: the surest picks from the music pages, no films or plays
+    picks["greatness"] = sorted((i for p in MUSIC for i in picks.get(p, []) if i.get("great")),
+                                key=lambda i: i["start"])
     picks["new"] = sorted((i for i in everything if i.get("new")), key=lambda i: i["start"])
     for p in picks:
         if p not in ("greatness", "new", "movies"):

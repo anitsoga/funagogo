@@ -11,7 +11,7 @@
 #   rating  = 4.5                   # review average out of 5
 #   rating_source = "Guardian ★★★★★, Times ★★★★"
 #   details = "One or two lines on what it is."
-#   must_see = true                 # puts it on Guaranteed greatness
+#   must_see = true                 # adds a "Must see" sticker
 #   added   = "2026-12-13"          # when it was added here (drives the New page)
 
 [section]
