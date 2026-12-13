@@ -61,12 +61,15 @@ def name_parts(performer: str) -> set[str]:
 
 
 def load_artists() -> dict[str, str]:
-    """normalised name -> name as written in artists.json (top MAX_ARTISTS by score)."""
+    """normalised name -> name as written in artists.json (top MAX_ARTISTS by score, plus Apple Music)."""
     if not ARTISTS_FILE.exists():
         raise FileNotFoundError("data/artists.json is missing (it is written from Spotify + taste.toml)")
     items = json.loads(ARTISTS_FILE.read_text()).get("artists", [])
     items = sorted((a for a in items if isinstance(a, dict) and a.get("name")),
-                   key=lambda a: -float(a.get("score") or 0))[:MAX_ARTISTS]
+                   key=lambda a: -float(a.get("score") or 0))
+    # Apple Music library artists come on top of the cap, so they never push out current ones
+    items = [a for a in items if a.get("source") != "apple"][:MAX_ARTISTS] + \
+            [a for a in items if a.get("source") == "apple"]
     wanted = {}
     for a in items:
         key = norm(str(a["name"]))
