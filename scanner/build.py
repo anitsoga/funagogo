@@ -41,6 +41,31 @@ DERIVED = {
 }
 MUSIC = ("classical", "jazz", "nightout", "gigs")
 ALWAYS_IGNORE = {"various artists", "london", "jazz", "house", "live", "dj", "intro", "unknown artist"}
+# Jazz page genre checks (title + description). Electronic nights never count as jazz.
+ELECTRONIC = re.compile(
+    r"\b(?:dj|djs|dj set|deejay|techno|electronic|electronica|ukg|uk garage|garage|jungle|dnb|d&b"
+    r"|drum (?:&|and|n) bass|bass music|breakbeat|breaks|rave|club night|club favourites|dancefloor"
+    r"|amapiano|afrobeats|afro[- ]?house|afro[- ]?tech|deep house|soulful house|tech house|house music"
+    r"|house (?:gems|party|night|classics|dj)|edm|trance|disco|grime|dubstep)\b", re.I)
+JAZZY = re.compile(
+    r"\b(?:jazz|blues|bebop|be-bop|swing|big band|bossa|hard bop|improvis\w*|trio|quartet|quintet|sextet"
+    r"|septet|nonet|saxophon\w*|sax|trumpet\w*|trombon\w*|double bass|upright bass|hammond|boogie)\b", re.I)
+
+
+def jazz_ok(ev: dict, mixed: bool) -> bool:
+    """Is this really a jazz/blues gig? (Mixed venues must say so; jazz rooms are trusted.)"""
+    text = " ".join([ev.get("details", ""), *ev.get("performers", [])])
+    hits = {m.lower() for m in ELECTRONIC.findall(text)}
+    if ELECTRONIC.search(ev["title"]) or len(hits) >= 2 or (mixed and hits):
+        return False
+    # the venue's own name ("Jazz Cafe") is not a sign the gig is jazz
+    # mixed venues: judge by the title and the opening of the blurb (its genre tagline), not
+    # a passing mention further down
+    lead = ev["title"] + " " + ev.get("details", "")[:160]
+    plain = re.sub(r"jazz\s*caf[eé]|ronnie scott'?s|pizza ?express (?:jazz club|live)", " ", lead, flags=re.I)
+    return not mixed or bool(JAZZY.search(plain))
+
+
 MOVIE_BAR = float(CONFIG.get("film_rating_bar", 4.0))      # mainstream films need this /5
 MOVIE_FLOOR = float(CONFIG.get("film_rating_floor", 3.5))  # even at your cinemas, skip films rated below this
 
@@ -116,7 +141,8 @@ def load_page(page: str) -> dict:
                 if key in events:
                     continue
                 events[key] = {**ev, "page": page, "place": place["name"], "area": place.get("area", ""),
-                               "listing": bool(place.get("listing")), "place_tags": place["tags"]}
+                               "listing": bool(place.get("listing")), "mixed": bool(place.get("mixed")),
+                               "place_tags": place["tags"]}
     for ev in cfg.get("event", []):                       # curated entries (theatre)
         start = str(ev.get("start") or TODAY.isoformat())
         end = str(ev.get("end") or "")
@@ -165,6 +191,12 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
             great = score >= 4
         elif page["slug"] in ("jazz", "nightout", "gigs"):
             fan = fans.match(names)
+            if page["slug"] == "jazz" and not jazz_ok(ev, ev.get("mixed", False)):
+                if fan:       # an electronic night by someone you like: it belongs on Night out
+                    picked.append({**ev, "page": "nightout", "kind": "event", "score": fan["score"],
+                                   "stickers": [fan_sticker(fan)], "keys": [fan["tier"]],
+                                   "great": fan["tier"] == "top", "new": is_new(ev), "reroute": True})
+                continue
             if fan:
                 score, st, keys = fan["score"], [fan_sticker(fan)], [fan["tier"]]
                 great = fan["tier"] == "top"
@@ -486,6 +518,11 @@ def main() -> None:
             continue
         pages[p] = load_page(p)
         picks[p] = pick_movies(pages[p], enrich) if p == "movies" else pick(pages[p], fans, composers, enrich)
+
+    # electronic nights found at jazz venues move to Night out
+    moved = [i for i in picks.get("jazz", []) if i.get("reroute")]
+    picks["jazz"] = [i for i in picks.get("jazz", []) if not i.get("reroute")]
+    picks["nightout"] = picks.get("nightout", []) + moved
 
     # the same night listed twice (the club's own page and a gig guide): keep the club's
     for p in ("jazz", "nightout", "gigs"):

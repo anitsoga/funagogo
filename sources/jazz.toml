@@ -22,6 +22,7 @@ tags   = ["jazz"]
 
 [[place]]
 name   = "Jazz Cafe"
+mixed  = true          # mixed programme: only gigs described as jazz/blues
 scan   = "https://thejazzcafe.com/"
 reader = "jazzcafe"                           # also its London shows at other venues
 area   = "Camden"
@@ -56,6 +57,7 @@ tags   = ["jazz"]
 
 [[place]]
 name   = "Cafe OTO"
+mixed  = true          # mixed programme: only gigs described as jazz/blues
 scan   = "https://www.cafeoto.co.uk/events/"
 reader = "cafeoto"
 area   = "Dalston"
@@ -64,6 +66,7 @@ tags   = ["jazz"]
 
 [[place]]
 name   = "The 100 Club"
+mixed  = true          # mixed programme: only gigs described as jazz/blues
 scan   = "https://wegottickets.com/location/339"   # its ticket seller: the club's own site refuses scripts
 reader = "wegottickets"
 area   = "Oxford Street"
