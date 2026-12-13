@@ -18,6 +18,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import genres  # noqa: E402
 import taste  # noqa: E402
 from taste import norm  # noqa: E402
 
@@ -84,6 +85,25 @@ def jazz_ok(ev: dict, mixed: bool, tribute: bool = False) -> bool:
     return not mixed and not NOT_JAZZ.search(tag)
 
 
+def jazz_route(ev: dict, fan: dict | None, legend: dict | None) -> str:
+    """Which page a gig found at a jazz venue belongs on: the artist's Deezer genre first,
+    then the venue's own description."""
+    if ELECTRONIC.search(ev["title"]):              # "DJ set", "club night" in the title itself
+        return "nightout"
+    if legend:
+        return "jazz"
+    g = genres.genre(fan["name"], PINNED) if fan else None
+    if g in ("jazz", "blues"):
+        return "jazz"
+    if g == "electronic":
+        return "nightout"
+    if g:
+        return "gigs"
+    if is_electronic(ev):
+        return "nightout"
+    return "jazz" if jazz_ok(ev, ev.get("mixed", False)) else ("gigs" if fan else "drop")
+
+
 MOVIE_BAR = float(CONFIG.get("film_rating_bar", 4.0))      # mainstream films need this /5
 MOVIE_FLOOR = float(CONFIG.get("film_rating_floor", 3.5))  # even at your cinemas, skip films rated below this
 
@@ -128,6 +148,7 @@ class Fans:
 
 
 LEGENDS = None   # set in main(): the jazz legends list from taste.toml
+PINNED = TASTE.get("deezer_ids", {})
 TRIBUTE = re.compile(r"(?i:celebrat\w*|tribute to|music of|songs of|mind of|honou?ring|remembering|centenary of|"
                      r"anniversary of)\s+((?:[A-Z][\w'’.\-]*\s?){1,4})")
 
@@ -217,12 +238,12 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
             if page["slug"] == "jazz":
                 tributes = TRIBUTE.findall(ev.get("details", "")[:240])
                 legend = LEGENDS.match([ev["title"], *ev.get("performers", []), *tributes])
-                if not jazz_ok(ev, ev.get("mixed", False), tribute=bool(legend)):
+                dest = jazz_route(ev, fan, legend)
+                if dest != "jazz":
                     if fan:   # not jazz: electronic -> Night out, anything else -> Other gigs
-                        picked.append({**ev, "page": "nightout" if is_electronic(ev) else "gigs",
-                                       "kind": "event", "score": fan["score"], "stickers": [fan_sticker(fan)],
-                                       "keys": [fan["tier"]], "great": fan["tier"] == "top",
-                                       "new": is_new(ev), "reroute": True})
+                        picked.append({**ev, "page": dest, "kind": "event", "score": fan["score"],
+                                       "stickers": [fan_sticker(fan)], "keys": [fan["tier"]],
+                                       "great": fan["tier"] == "top", "new": is_new(ev), "reroute": True})
                     continue
             if fan:
                 score, st, keys = fan["score"], [fan_sticker(fan)], [fan["tier"]]
@@ -231,7 +252,7 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
                 # the legend must be the act, or the subject of a tribute — not a name-drop
                 if legend:
                     score, keys = 1.0, ["big"]
-                    st = [sticker(f"★ {legend['name']}", "big")]
+                    st = [sticker("★ Big name", "big")]
         elif page["slug"] == "theatre":
             if "musical" in [t.lower() for t in ev.get("tags", [])]:
                 continue
@@ -417,7 +438,7 @@ def item_list(items: list[dict], by_month: bool = True) -> str:
 
 def chips(items: list[dict]) -> str:
     labels = {"top": "♫ Your favourites", "listen": "♫ You listen to", "similar": "≈ Similar to yours",
-              "big": "★ Legends", "must": "Must see", "new": "New", "repertory": "Your cinemas",
+              "big": "★ Big names", "must": "Must see", "new": "New", "repertory": "Your cinemas",
               "release": "New releases"}
     counts = Counter(k for i in items for k in i.get("keys", []) + (["new"] if i.get("new") else []))
     for i in items:                                      # composer chips use the composer's name
@@ -574,16 +595,36 @@ def main() -> None:
              .get("section", {}).get("clubs", [])]
     djs = {norm(n).lower() for n in TASTE.get("nightout", {}).get("artists", [])}
 
-    def night_material(i: dict) -> bool:
-        venue = slug(" ".join([i.get("venue", ""), i.get("place", "")]))
+    def destination(i: dict, page: str) -> str:
+        """Night out = electronic; jazz/blues -> jazz; anything else -> Other gigs.
+        The artist's Deezer genre decides; without one, the venue and description do."""
         fan = next((s for s in i.get("stickers", []) if s["kind"] in ("top", "listen", "similar")), None)
+        g = genres.genre(fan["text"][2:], PINNED) if fan else None
+        if g == "electronic" or ELECTRONIC.search(i["title"]):
+            return "nightout"
+        if g in ("jazz", "blues"):
+            return "jazz"
+        if g:
+            return "gigs"
+        if is_electronic(i):
+            return "nightout"
+        venue = slug(" ".join([i.get("venue", ""), i.get("place", "")]))
         by_dj = fan and (norm(fan["text"][2:]).lower() in djs or
                          norm(fan["why"].removeprefix("similar to ")).lower() in djs)
-        return any(c and c in venue for c in clubs) or is_electronic(i) or bool(by_dj)
+        if any(c and c in venue for c in clubs) or by_dj:
+            return "nightout"
+        return page
 
-    to_night = [i for i in picks.get("gigs", []) if night_material(i)]
-    picks["gigs"] = [i for i in picks.get("gigs", []) if not night_material(i)]
-    picks["nightout"] = picks.get("nightout", []) + [{**i, "page": "nightout"} for i in to_night]
+    for p in ("nightout", "gigs"):
+        stay = []
+        for i in picks.get(p, []):
+            dest = destination(i, p)
+            if dest == p:
+                stay.append(i)
+            else:
+                picks.setdefault(dest, []).append({**i, "page": dest})
+        picks[p] = stay
+    genres.save()
 
     # the same night listed twice (the club's own page and a gig guide): keep the club's
     for p in ("jazz", "nightout", "gigs"):

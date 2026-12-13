@@ -39,7 +39,8 @@ legends = [
 [nightout]
 # From your message; Spotify will confirm the exact names once connected.
 artists = ["Dusky", "WAX", "O'Flynn", "Laurence Guy", "Joy Orbison", "Model Man", "Soul Wun",
-           "SoulFreakah", "St Germain", "Nicola Cruz", "Sarah Bass"]
+           "SoulFreakah", "St Germain", "Nicola Cruz", "Sarah Bass",
+           "John Talabot", "Talaboman", "Shanti Celeste"]
 
 [ignore]
 # Artist names that cause wrong matches (e.g. a band called "Sunday").
@@ -51,3 +52,6 @@ artists = []
 "SoulFreakah" = 70878922
 "St Germain" = 1469025
 "Nicola Cruz" = 4770770
+"John Talabot" = 1625828
+"Talaboman" = 5938050
+"Shanti Celeste" = 5103263

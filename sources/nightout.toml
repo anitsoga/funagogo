@@ -6,9 +6,8 @@ title = "Night out"
 intro = "DJs and club nights worth staying up for."
 # Gigs at these venues always count as a night out (never "Other gigs").
 clubs = ["fabric", "Phonox", "Venue MOT", "MOT", "Palais", "KOKO", "Number 90", "No90", "FOLD",
-         "The Cause", "XOYO", "E1", "Colour Factory", "Corsica Studios", "Village Underground",
-         "EartH", "Studio 9294", "Pickle Factory", "Oval Space", "Ministry of Sound", "Printworks",
-         "Carpet Shop", "The Social", "Hackney Church", "Brockwell Park"]
+         "The Cause", "XOYO", "E1", "Colour Factory", "Corsica Studios", "Studio 9294",
+         "Pickle Factory", "Oval Space", "Ministry of Sound", "Carpet Shop"]
 
 # Your artists (Spotify + taste.toml + similar), wherever they play in London.
 # Reads Songkick's whole London calendar (~100 pages, ~2.5 min) once per run; the same

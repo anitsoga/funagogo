@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "artists.json"
 SIMILAR_FROM = 40          # look up similar artists for your top N
 SIMILAR_EACH = 15          # ...taking this many for each
+COMPOSER_MIN = 1.0         # Spotify composers need at least this score to count
 
 # Composer surname -> spellings found in programmes. Used to (a) recognise composers among
 # your Spotify artists and (b) find them in concert programmes.
@@ -115,9 +116,12 @@ def collect(online: bool = True) -> dict:
                               "spellings": COMPOSERS.get(key, [norm(key).lower()])}
 
     for a in spotify.get("artists", []):
-        key = composer_key(a["name"])
+        # composers appear on Spotify under full names ("Johannes Brahms"); a one-word act like
+        # "berlioz" is a producer, not Hector Berlioz
+        key = composer_key(a["name"]) if " " in a["name"].strip() else None
         if key:
-            add_composer(key, max(a["score"], 1.0), a.get("why", "on your Spotify"))
+            if a["score"] >= COMPOSER_MIN:        # only composers you really play
+                add_composer(key, a["score"], a.get("why", ""))
         else:
             add_artist(a["name"], a["score"], a.get("why", ""), "spotify")
 
