@@ -1,0 +1,15 @@
+# HOBBIES: classes, workshops and things to do.
+#
+# Same format as sources/music.toml:
+#
+#   [[place]]
+#   name  = "Place name"
+#   scan  = "https://place.com/whats-on"   # page listing upcoming events (optional)
+#   link  = "https://place.com"            # optional
+#   area  = "Hackney"                      # optional
+#   tags  = ["pottery"]
+#   notes = ""                             # optional
+
+[section]
+title = "Hobbies"
+intro = "Classes, workshops and things to do."

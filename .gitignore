@@ -1,0 +1,5 @@
+# Generated: rebuilt by scanner/scan.py and scanner/build.py
+data/
+site/
+__pycache__/
+.DS_Store

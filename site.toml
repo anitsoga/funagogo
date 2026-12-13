@@ -1,0 +1,15 @@
+# Settings for the whole site.
+
+title   = "Hobbies"
+tagline = "What's on in London, and places worth going to."
+timezone = "Europe/London"
+
+# The pages, in menu order. Each one has a matching file in sources/.
+sections = ["music", "hobbies", "spots"]
+
+# Your own domain once it is bought, e.g. "example.com" (no https://).
+# Leave empty until then.
+domain = ""
+
+new_days     = 7     # how long something counts as "new"
+horizon_days = 365   # ignore events further ahead than this
