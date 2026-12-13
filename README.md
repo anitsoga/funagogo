@@ -25,7 +25,8 @@ guides, ranks what it finds against a taste profile, and republishes the site.
 | `sources/<page>.toml` | The venues checked for each page, or curated entries |
 | `scanner/spotify.py` | Optional: reads listening history from the Spotify Web API |
 | `scanner/spotify_login.py` | One-time Spotify authorisation (run locally) |
-| `scanner/taste.py` | Combines Spotify, `taste.toml` and Deezer's related-artists data |
+| `scanner/apple_music.py` | Optional: reads the Music app's library on a Mac (run locally) |
+| `scanner/taste.py` | Combines Spotify, Apple Music, `taste.toml` and Deezer's related-artists data |
 | `scanner/scan.py` | Visits every venue (`--try URL --reader NAME` tests one) |
 | `scanner/readers/` | One small reader per website that needs one |
 | `scanner/build.py` | Picks what matches and writes the static pages to `site/` |
@@ -53,6 +54,9 @@ A full scan takes around 25 minutes because detail pages are fetched slowly and 
   three printed values as repository secrets (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`,
   `SPOTIFY_REFRESH_TOKEN`). Authorisations expire after six months; the daily run then
   fails visibly as a reminder.
+- Apple Music: run `python3 scanner/apple_music.py` on a Mac with the library in the Music
+  app, and save the list it copies to the clipboard as the repository secret `APPLE_MUSIC`.
+  Artists from it count as favourites but don't add "similar artists".
 - Hosted on GitHub Pages with a custom domain. Scheduled jobs in public repositories pause
   after 60 days without commits; the "Run workflow" button restarts them.
 - Photographs are used under the Unsplash and Pexels licences.

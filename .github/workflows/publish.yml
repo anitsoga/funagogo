@@ -34,6 +34,11 @@ jobs:
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
         run: python scanner/spotify.py
+      - name: Add the artists from your Apple Music library (if set up)
+        env:
+          APPLE_MUSIC: ${{ secrets.APPLE_MUSIC }}
+        run: |
+          if [ -n "$APPLE_MUSIC" ]; then mkdir -p data && printf '%s' "$APPLE_MUSIC" > data/apple_music.json; fi
       - name: Work out your taste (plus similar artists)
         run: python scanner/taste.py
       - name: Check every place for events

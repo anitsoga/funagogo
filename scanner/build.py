@@ -474,6 +474,8 @@ def status_block(page: dict, picked: int, taste_info: dict) -> str:
     if page["slug"] in MUSIC:
         rows += (f'<tr class="st-{"ok" if taste_info["spotify"] else "empty"}"><td>Spotify</td><td></td><td>'
                  f'{"✓ " + taste_info["spotify"] if taste_info["spotify"] else "not connected"}</td></tr>')
+        if taste_info.get("apple"):
+            rows += f'<tr class="st-ok"><td>Apple Music</td><td></td><td>✓ {esc(taste_info["apple"])}</td></tr>'
     if not rows:
         return ""
     total = sum(len(s.get("events", [])) for s in page.get("statuses", []))
@@ -575,6 +577,11 @@ def main() -> None:
     spotify = json.loads(spotify_file.read_text()) if spotify_file.exists() else None
     taste_info = {"spotify": (f'{len(spotify["artists"])} artists, updated '
                               f'{datetime.fromisoformat(spotify["fetched_at"]):%-d %b}') if spotify else ""}
+    apple_file = ROOT / "data" / "apple_music.json"
+    if apple_file.exists():
+        apple = json.loads(apple_file.read_text())
+        taste_info["apple"] = (f'{len(apple["artists"])} artists from your library, '
+                               f'{datetime.fromisoformat(apple["built_at"]):%-d %b}')
 
     pages: dict[str, dict] = {}
     picks: dict[str, list] = {}

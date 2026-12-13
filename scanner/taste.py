@@ -3,6 +3,7 @@
 
 Combines:
   - Spotify (data/spotify.json, from spotify.py): who you play, follow and like
+  - optionally, the Music app's library (data/apple_music.json, from apple_music.py)
   - your own lists (sources/taste.toml)
   - artists similar to your top ones, from Deezer's free related-artists data
 Composers are kept apart from artists: they're matched in concert programmes.
@@ -125,6 +126,11 @@ def collect(online: bool = True) -> dict:
         else:
             add_artist(a["name"], a["score"], a.get("why", ""), "spotify")
 
+    apple_file = ROOT / "data" / "apple_music.json"           # optional, from apple_music.py
+    for a in (json.loads(apple_file.read_text()) if apple_file.exists() else {}).get("artists", []):
+        if not composer_key(a["name"]):
+            add_artist(a["name"], a["score"], a.get("why", ""), "apple")
+
     for name in cfg.get("classical", {}).get("composers", []):
         key = composer_key(name) or name
         add_composer(key, 2.0, "")
@@ -133,7 +139,9 @@ def collect(online: bool = True) -> dict:
         for name in block.get("performers", []) + block.get("artists", []):
             add_artist(name, 2.5, "", "taste")
 
-    similar_from = sorted(artists.values(), key=lambda a: -a["score"])[:SIMILAR_FROM]
+    # similar artists come from what you play now (Spotify and your lists), not the old library
+    similar_from = sorted((a for a in artists.values() if a["source"] != "apple"),
+                          key=lambda a: -a["score"])[:SIMILAR_FROM]
     pinned = cfg.get("deezer_ids", {})
     looked_up = 0
     if online:
