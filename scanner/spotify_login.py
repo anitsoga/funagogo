@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Connect the site to your Spotify account. Run on your Mac, in Terminal:
+"""Connect the site to your Spotify account. Run locally, from the repository folder:
 
-    cd ~/Dropbox/Hobbies_Website && python3 scanner/spotify_login.py
+    python3 scanner/spotify_login.py
 
 Run it once now, and again when the site says Spotify needs reconnecting
 (Spotify logins expire after 6 months).

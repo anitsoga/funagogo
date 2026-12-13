@@ -5,6 +5,7 @@ Usage:
   python3 scanner/scan.py               scan every section
   python3 scanner/scan.py music         scan one section
   python3 scanner/scan.py --try URL     show what the scanner finds on one page (saves nothing)
+  python3 scanner/scan.py --try URL --reader NAME     same, using scanner/readers/NAME.py
 
 How a page is read:
   1. If the place has `reader = "name"`, scanner/readers/name.py reads it (for sites
@@ -34,6 +35,7 @@ from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scanner"))     # so readers/ is found however this is started
 SOURCES = ROOT / "sources"
 DATA = ROOT / "data"
 CONFIG = tomllib.loads((ROOT / "site.toml").read_text())
@@ -111,15 +113,27 @@ def _when(s) -> tuple[str, bool] | None:
     return dt.astimezone(TZ).isoformat(timespec="minutes"), False
 
 
-def make_event(title, start, end=None, url="", venue="", performers=(), image="") -> dict | None:
-    """Normalise one event. `start`/`end` are (iso, all_day) tuples or ISO strings."""
+EVENT_FIELDS = {"title", "start", "end", "url", "venue", "performers", "image",
+                "details", "cast", "rating", "rating_source", "tags"}
+
+
+def make_event(title, start, end=None, url="", venue="", performers=(), image="",
+               details="", cast=(), rating=None, rating_source="", tags=()) -> dict | None:
+    """Normalise one event. `start`/`end` are (iso, all_day) tuples or ISO strings.
+
+    Optional extras, used for ranking and shown on the site:
+      details        programme / description text (composers are found here)
+      cast           famous names in it (theatre, film)
+      rating         review score out of 5;  rating_source  where it's from
+      tags           e.g. ["musical"]
+    """
     title = _clean(str(title or ""))
     start = _when(start) if isinstance(start, str) else start
     end = _when(end) if isinstance(end, str) else end
     if not title or not start:
         return None
     key = f"{url or title.lower()}|{start[0][:10]}"
-    return {
+    ev = {
         "id": hashlib.sha1(key.encode()).hexdigest()[:12],
         "title": title,
         "start": start[0],
@@ -130,6 +144,16 @@ def make_event(title, start, end=None, url="", venue="", performers=(), image=""
         "performers": [p for p in performers if p and p.lower() != title.lower()],
         "image": image,
     }
+    if details:
+        ev["details"] = _clean(str(details))[:1500]
+    if cast:
+        ev["cast"] = [c for c in cast if c]
+    if rating is not None:
+        ev["rating"] = round(float(rating), 2)
+        ev["rating_source"] = rating_source
+    if tags:
+        ev["tags"] = list(tags)
+    return ev
 
 
 def is_upcoming(ev: dict, today: date) -> bool:
@@ -276,7 +300,8 @@ def find_calendar_feed(page: str, base_url: str) -> str | None:
 def scan_url(url: str, reader: str | None = None) -> list[dict]:
     if reader:
         module = importlib.import_module(f"readers.{reader}")
-        found = [make_event(**raw) for raw in module.read(url, fetch)]
+        found = [make_event(**{k: v for k, v in raw.items() if k in EVENT_FIELDS})
+                 for raw in module.read(url, fetch)]
     else:
         text, ctype = fetch(url)
         if "calendar" in ctype or text.lstrip().startswith("BEGIN:VCALENDAR"):
@@ -316,6 +341,8 @@ def load_previous(slug: str) -> dict:
 
 
 def scan_section(slug: str) -> None:
+    if not (SOURCES / f"{slug}.toml").exists():          # pages built from the others (New, ...)
+        return
     cfg = tomllib.loads((SOURCES / f"{slug}.toml").read_text())
     previous = load_previous(slug).get("sources", {})
     stamp = now().isoformat(timespec="minutes")
@@ -332,8 +359,9 @@ def scan_section(slug: str) -> None:
                 # "first_seen" drives the New badge. A page scanned for the first time
                 # sets the baseline, so adding a venue doesn't flood the site with New.
                 seen = {e["id"]: e.get("first_seen") for e in (old or {}).get("events", [])}
+                scanned_before = bool((old or {}).get("last_ok"))     # a failed first try doesn't count
                 for ev in events:
-                    ev["first_seen"] = seen.get(ev["id"], stamp if old else None)
+                    ev["first_seen"] = seen.get(ev["id"], stamp if scanned_before else None)
                 entry.update(
                     status="ok" if events else "empty",
                     message="" if events else "No events found on this page; it may need its own reader.",
@@ -351,11 +379,18 @@ def scan_section(slug: str) -> None:
 
 def main(argv: list[str]) -> None:
     if argv[:1] == ["--try"]:
-        for url in argv[1:]:
-            events = scan_url(url)
+        args = argv[1:]
+        reader = None
+        if "--reader" in args:
+            i = args.index("--reader")
+            reader = args[i + 1]
+            del args[i:i + 2]
+        for url in args:
+            events = scan_url(url, reader)
             print(f"{len(events)} upcoming events on {url}")
             for ev in events:
-                print(f"  {ev['start'][:16]:<16}  {ev['title'][:70]}  @ {ev['venue'][:30]}")
+                extra = " | " + ev["details"][:80] if ev.get("details") else ""
+                print(f"  {ev['start'][:16]:<16}  {ev['title'][:60]}  @ {ev['venue'][:25]}{extra}")
         return
     for slug in argv or CONFIG["sections"]:
         scan_section(slug)

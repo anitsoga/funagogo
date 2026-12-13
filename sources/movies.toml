@@ -1,0 +1,60 @@
+# MOVIES: what's on at cinemas that screen great films, plus mainstream releases
+# with great reviews. Same [[place]] format as classical.toml.
+#
+# "repertory" = favourite independent cinemas: every screening in the
+# next two weeks. "mainstream" = big chains: only films whose critics' reviews average
+# 4/5 or more (Rotten Tomatoes; see scanner/readers/film_ratings.py).
+# Each cinema needs its own reader (scanner/readers/<name>.py): none of these sites
+# carries the event data the general scanner reads.
+
+[section]
+title = "Movies"
+intro = "Great films on big screens."
+
+[[place]]
+name   = "Prince Charles Cinema"
+scan   = "https://princecharlescinema.com/whats-on/"
+reader = "princecharles"
+area   = "Leicester Square"
+link   = "https://princecharlescinema.com/"
+tags   = ["repertory"]
+
+[[place]]
+name   = "The Garden Cinema"
+scan   = "https://www.thegardencinema.co.uk/"
+reader = "garden"
+area   = "Covent Garden"
+link   = "https://www.thegardencinema.co.uk/"
+tags   = ["repertory"]
+
+[[place]]
+name   = "ICA"
+scan   = "https://www.ica.art/upcoming"
+reader = "ica"
+area   = "The Mall"
+link   = "https://www.ica.art/films"
+tags   = ["repertory"]
+
+[[place]]
+name   = "Rio Cinema"
+scan   = "https://riocinema.org.uk/Rio.dll/WhatsOn"
+reader = "rio"
+area   = "Dalston"
+link   = "https://riocinema.org.uk/"
+tags   = ["repertory"]
+
+[[place]]
+name   = "Genesis Cinema"
+scan   = "https://www.genesiscinema.co.uk/whatson/all"
+reader = "genesis"
+area   = "Mile End"
+link   = "https://www.genesiscinema.co.uk/"
+tags   = ["repertory"]
+
+[[place]]
+name   = "Picturehouse (London)"
+scan   = "https://www.picturehouses.com/whats-on"
+reader = "picturehouse"
+area   = "Central, Ritzy, Hackney, The Gate, Clapham, Crouch End, East Dulwich, Finsbury Park, Greenwich, West Norwood, Ealing"
+link   = "https://www.picturehouses.com/"
+tags   = ["mainstream"]

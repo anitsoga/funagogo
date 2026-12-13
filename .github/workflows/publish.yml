@@ -34,8 +34,12 @@ jobs:
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
         run: python scanner/spotify.py
+      - name: Work out your taste (plus similar artists)
+        run: python scanner/taste.py
       - name: Check every place for events
         run: python scanner/scan.py
+      - name: Look up big names and film reviews
+        run: python scanner/enrich.py
       - name: Build the pages
         run: python scanner/build.py
       - uses: actions/configure-pages@v5
@@ -60,5 +64,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "::error::Spotify needs reconnecting (logins expire after 6 months). On your Mac run: cd ~/Dropbox/Hobbies_Website && python3 scanner/spotify_login.py, then update the three SPOTIFY_ secrets it prints."
+          echo "::error::Spotify needs reconnecting (logins expire after 6 months). Run python3 scanner/spotify_login.py locally, then update the three SPOTIFY_ secrets it prints."
           exit 1

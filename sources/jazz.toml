@@ -1,0 +1,76 @@
+# JAZZY & BLUESY: only gigs by artists you listen to (or similar), plus the very big names.
+# Same [[place]] format as classical.toml.
+
+[section]
+title = "Jazzy & bluesy"
+intro = "Only the ones you'd pick, plus the legends."
+
+[[place]]
+name = "Vortex Jazz Club"
+scan = "https://www.vortexjazz.co.uk/"        # calendar feed found automatically
+area = "Dalston"
+link = "https://www.vortexjazz.co.uk/"
+tags = ["jazz"]
+
+[[place]]
+name   = "Blue Note London"
+scan   = "https://www.bluenotejazz.com/london/shows/"
+reader = "bluenote"
+area   = "Covent Garden"
+link   = "https://www.bluenotejazz.com/london/"
+tags   = ["jazz"]
+
+[[place]]
+name   = "Jazz Cafe"
+scan   = "https://thejazzcafe.com/"
+reader = "jazzcafe"                           # also its London shows at other venues
+area   = "Camden"
+link   = "https://thejazzcafe.com/"
+tags   = ["jazz"]
+
+[[place]]
+name   = "PizzaExpress Jazz Club"
+scan   = "https://www.pizzaexpresslive.com/whats-on?selectedVenue=Soho"
+reader = "pizzaexpress"
+area   = "Soho"
+link   = "https://www.pizzaexpresslive.com/pizzaexpress-jazz-club-soho"
+tags   = ["jazz"]
+
+[[place]]
+name   = "PizzaExpress Live Holborn"
+scan   = "https://www.pizzaexpresslive.com/whats-on?selectedVenue=Holborn"
+reader = "pizzaexpress"
+area   = "Holborn"
+link   = "https://www.pizzaexpresslive.com/pizzaexpress-live-holborn"
+tags   = ["jazz"]
+# Same reader, other PizzaExpress rooms: selectedVenue=Chelsea (The Pheasantry)
+# or selectedVenue=Leicester%20Square (Piano Lounge).
+
+[[place]]
+name   = "606 Club"
+scan   = "https://www.606club.co.uk/whats-on/"
+reader = "club606"
+area   = "Chelsea"
+link   = "https://www.606club.co.uk/"
+tags   = ["jazz"]
+
+[[place]]
+name   = "Cafe OTO"
+scan   = "https://www.cafeoto.co.uk/events/"
+reader = "cafeoto"
+area   = "Dalston"
+link   = "https://www.cafeoto.co.uk/"
+tags   = ["jazz"]
+
+[[place]]
+name   = "The 100 Club"
+scan   = "https://wegottickets.com/location/339"   # its ticket seller: the club's own site refuses scripts
+reader = "wegottickets"
+area   = "Oxford Street"
+link   = "https://www.the100club.co.uk/"
+tags   = ["blues"]
+
+# Not scanned:
+# - Ronnie Scott's (ronniescotts.co.uk): every page, feed and sitemap is behind a Cloudflare
+#   "Just a moment..." check that refuses scripts, and it sells its own tickets.
+# - Kansas Smitty's (Broadway Market): its website has expired and listings say it has closed.

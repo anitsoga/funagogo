@@ -1,0 +1,15 @@
+# OTHER GIGS: anything else by artists you listen to on Spotify, wherever they play in London.
+# Same [[place]] format as classical.toml.
+
+[section]
+title = "Other gigs"
+intro = "Everyone else you listen to, playing London."
+
+# Every London gig by the artists you listen to (data/artists.json: Spotify + taste.toml
+# + similar artists). Reads Songkick's whole London calendar once per run (~100 pages);
+# the Night out page uses the same place and shares the download.
+[[place]]
+name    = "Songkick"
+scan    = "https://www.songkick.com/metro-areas/24426-uk-london"
+reader  = "artist_search"
+listing = true

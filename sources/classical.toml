@@ -1,0 +1,89 @@
+# CLASSICAL: concerts whose programme has composers or performers you listen to
+# (see taste.toml and your Spotify). Each [[place]] is a venue/orchestra page checked daily.
+#
+#   [[place]]
+#   name   = "Wigmore Hall"
+#   scan   = "https://..."        # listings page
+#   reader = "wigmore"            # scanner/readers/wigmore.py, if the page needs one
+#   area   = "Marylebone"
+#   link   = "https://..."        # optional
+
+[section]
+title = "Classical"
+intro = "Concerts with the composers and players you love."
+
+# Readers for these live in scanner/readers/. Each fetches the concert pages to get the
+# programme (composers + works) into "details" and soloists/conductor into "performers".
+# They look about 4 months ahead (DAYS_AHEAD in each reader).
+
+[[place]]
+name   = "Wigmore Hall"
+scan   = "https://www.wigmore-hall.org.uk/whats-on"
+reader = "wigmore"
+area   = "Marylebone"
+link   = "https://www.wigmore-hall.org.uk/whats-on"
+
+[[place]]
+name   = "London Philharmonic Orchestra"
+scan   = "https://www.lpo.org.uk/whats-on/"
+reader = "lpo"
+area   = "Southbank"
+link   = "https://www.lpo.org.uk/whats-on/"
+
+[[place]]
+name   = "Philharmonia Orchestra"
+scan   = "https://philharmonia.co.uk/whats-on/"
+reader = "philharmonia"
+area   = "Southbank"
+link   = "https://philharmonia.co.uk/whats-on/"
+
+[[place]]
+name   = "London Symphony Orchestra"
+scan   = "https://www.lso.co.uk/whats-on/"
+reader = "lso"
+area   = "Barbican"
+link   = "https://www.lso.co.uk/whats-on/"
+
+[[place]]
+name   = "Barbican"
+scan   = "https://www.barbican.org.uk/whats-on/classical-music"
+reader = "barbican"           # skips LSO and Philharmonia concerts (listed above)
+area   = "Barbican"
+link   = "https://www.barbican.org.uk/whats-on/classical-music"
+
+[[place]]
+name   = "Kings Place"
+scan   = "https://www.kingsplace.co.uk/whats-on/classical/"
+reader = "kingsplace"         # site has a rate-sensitive bot check; reader goes slowly
+area   = "King's Cross"
+link   = "https://www.kingsplace.co.uk/whats-on/classical/"
+
+[[place]]
+name   = "Cadogan Hall"
+scan   = "https://cadoganhall.com/whats-on/"
+reader = "cadogan"
+area   = "Sloane Square"
+link   = "https://cadoganhall.com/whats-on/"
+
+[[place]]
+name   = "Sinfonia Smith Square (St John's Smith Square)"
+scan   = "https://www.sinfoniasmithsq.org.uk/whats-on/"
+reader = "sjss"
+area   = "Westminster"
+link   = "https://www.sinfoniasmithsq.org.uk/whats-on/"
+
+[[place]]
+name   = "St Martin-in-the-Fields"
+scan   = "https://www.stmartin-in-the-fields.org/whats-on/"
+reader = "stmartin"
+area   = "Trafalgar Square"
+link   = "https://www.stmartin-in-the-fields.org/whats-on/"
+
+# Southbank Centre (Royal Festival Hall, QEH, Purcell Room) is not scanned: every page,
+# even its sitemap, answers automated visits with a Cloudflare "Just a moment..." check.
+# LPO and Philharmonia concerts there are covered above; other promoters' concerts
+# (International Piano Series, OAE, London Sinfonietta...) are missed.
+[[place]]
+name   = "Southbank Centre"
+area   = "Southbank"
+link   = "https://www.southbankcentre.co.uk/whats-on/classical-music"

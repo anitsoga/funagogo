@@ -1,32 +1,21 @@
-// Filter buttons: show only events/places with the chosen tag (click again to clear).
+// Filter buttons: show only cards carrying the chosen key (click again to show all).
 (function () {
   const chips = Array.from(document.querySelectorAll(".chip"));
   if (!chips.length) return;
-  const items = Array.from(document.querySelectorAll(".ev[data-tags], .place[data-tags]"));
-  const groups = Array.from(document.querySelectorAll(".group"));
-  const sections = Array.from(document.querySelectorAll("main > section"));
+  const cards = Array.from(document.querySelectorAll(".card[data-keys]"));
+  const groups = Array.from(document.querySelectorAll(".picks .group"));
   const noMatch = document.querySelector(".empty.filtered");
-
-  function matches(el, f) {
-    if (f === "all") return true;
-    if (f === "fan") return !!el.dataset.fan;
-    if (f === "new") return el.dataset.new === "1";
-    return (" " + el.dataset.tags + " ").includes(" " + f + " ");
-  }
 
   function apply(f) {
     chips.forEach(c => c.setAttribute("aria-pressed", String(c.dataset.filter === f)));
-    items.forEach(el => { el.hidden = !matches(el, f); });
-    groups.forEach(g => { g.hidden = !g.querySelector("li:not([hidden])"); });
-    sections.forEach(s => {
-      const hasGroups = s.querySelector(".group");
-      if (hasGroups) s.hidden = !s.querySelector(".group:not([hidden])") && !s.classList.contains("events");
+    cards.forEach(el => {
+      el.hidden = f !== "all" && !(" " + el.dataset.keys + " ").includes(" " + f + " ");
     });
-    if (noMatch) noMatch.hidden = !!document.querySelector(".events .ev:not([hidden])");
+    groups.forEach(g => { g.hidden = !g.querySelector(".card:not([hidden])"); });
+    if (noMatch) noMatch.hidden = cards.some(c => !c.hidden);
   }
 
   chips.forEach(c => c.addEventListener("click", () => {
-    const pressed = c.getAttribute("aria-pressed") === "true";
-    apply(pressed ? "all" : c.dataset.filter);
+    apply(c.getAttribute("aria-pressed") === "true" ? "all" : c.dataset.filter);
   }));
 })();

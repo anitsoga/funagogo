@@ -1,0 +1,137 @@
+# THEATRE: plays worth not missing. Curated: great reviews and/or famous actors;
+# no musicals, nothing violent. Each [[event]] is one production:
+#
+#   [[event]]
+#   title   = "Play title"
+#   venue   = "Theatre name"
+#   start   = "2026-11-20"          # first performance (or today, if already running)
+#   end     = "2027-02-14"          # last performance
+#   url     = "https://..."         # booking / info page
+#   cast    = ["Famous Actor"]
+#   rating  = 4.5                   # review average out of 5
+#   rating_source = "Guardian ★★★★★, Times ★★★★"
+#   details = "One or two lines on what it is."
+#   must_see = true                 # puts it on Guaranteed greatness
+#   added   = "2026-12-13"          # when it was added here (drives the New page)
+
+[section]
+title = "Theatre"
+intro = "Plays not to miss: great reviews, great actors, no musicals."
+
+[[event]]
+title   = "Who's Afraid of Virginia Woolf?"
+venue   = "@sohoplace"
+start   = "2026-09-21"
+end     = "2026-12-19"
+url     = "https://sohoplace.org/shows/whos-afraid-of-virginia-woolf-2026/"
+cast    = ["Gillian Anderson", "Billy Crudup", "Josh Dylan", "Phoebe Horn"]
+rating  = 4.3
+rating_source = "Telegraph ★★★★★, FT ★★★★★, WhatsOnStage ★★★★★, Time Out ★★★★★, Standard ★★★★, Stage ★★★★, Guardian ★★★, Times ★★★"
+details = "Edward Albee's long night of marital games: a professor and his wife draw a young couple into a drunken battle of words. Marianne Elliott directs, in the round. Sold out; check daily for returns."
+must_see = true
+added   = "2026-12-13"
+
+[[event]]
+title   = "The Cherry Orchard"
+venue   = "Harold Pinter Theatre"
+start   = "2026-10-03"
+end     = "2027-01-09"
+url     = "https://www.haroldpintertheatre.co.uk/shows/the-cherry-orchard"
+cast    = ["Kristin Scott Thomas", "Stephen Mangan", "Vinette Robinson", "Peter Wight", "Karl Johnson"]
+rating  = 3.6
+rating_source = "Telegraph ★★★★, Standard ★★★★, Stage ★★★★, WhatsOnStage ★★★★, Time Out ★★★★, Guardian ★★★, Times ★★★, FT ★★★"
+details = "Chekhov's last play in a new version by Conor McPherson, directed by Ian Rickson: a family comes home to its debt-ridden estate as the old order gives way."
+added   = "2026-12-13"
+
+[[event]]
+title   = "Lear"
+venue   = "The Yard Theatre, Hackney Wick"
+start   = "2026-11-17"
+end     = "2027-01-02"
+url     = "https://www.theyardtheatre.co.uk/events/lear"
+cast    = ["Ian McKellen", "Taylor Russell"]
+rating  = 4.0
+rating_source = "WhatsOnStage ★★★★, Time Out ★★★★"
+details = "Simon Stephens and Jay Miller's 80-minute reimagining of King Lear, blending Shakespeare with McKellen's own life and thoughts on ageing and death. Sold out: online returns, day returns and £10 standing tickets on the day."
+added   = "2026-12-13"
+
+[[event]]
+title   = "Cloud 9"
+venue   = "National Theatre (Lyttelton)"
+start   = "2026-11-02"
+end     = "2027-01-13"
+url     = "https://www.nationaltheatre.org.uk/productions/cloud-9/"
+cast    = ["Charlotte Ritchie", "Tom Mothersdale", "Sam Troughton", "Rebecca Humphries"]
+rating  = 3.9
+rating_source = "WhatsOnStage ★★★★★, Guardian ★★★★, Telegraph ★★★★, FT ★★★★, Stage ★★★★, Time Out ★★★★, Times ★★"
+details = "Caryl Churchill's 1979 comedy of sex and gender roles, moving from a Victorian colonial household to 1970s London. Dominic Cooke directs; in act two some ticket-holders stand on stage."
+added   = "2026-12-13"
+
+[[event]]
+title   = "The Rise and Fall of Little Voice"
+venue   = "National Theatre (Dorfman)"
+start   = "2026-12-02"
+end     = "2027-01-23"
+url     = "https://www.nationaltheatre.org.uk/productions/the-rise-and-fall-of-little-voice/"
+cast    = ["Francesca Mills", "Jill Halfpenny", "Daniel Ryan", "Paul Chuckle"]
+rating  = 4.3
+rating_source = "Standard ★★★★★, WhatsOnStage ★★★★, Time Out ★★★★"
+details = "Jim Cartwright's comedy-drama about a shy young woman who sings alone in her bedroom to her late father's records, until her mother's boyfriend sees a way to make money from her. Robert Hastie directs."
+added   = "2026-12-13"
+
+[[event]]
+title   = "Nine Night"
+venue   = "Kiln Theatre"
+start   = "2026-11-12"
+end     = "2027-01-09"
+url     = "https://kilntheatre.com/whats-on/nine-night/"
+cast    = ["Llewella Gideon", "Dani Moseley", "Javone Prince"]
+rating  = 4.0
+rating_source = "WhatsOnStage ★★★★, Time Out ★★★★"
+details = "Natasha Gordon's comedy-drama about a Jamaican-British family holding the traditional nine nights of mourning for their mother. Amit Sharma directs this revival."
+added   = "2026-12-13"
+
+[[event]]
+title   = "August: Osage County"
+venue   = "Noël Coward Theatre"
+start   = "2027-01-20"
+end     = "2027-04-10"
+url     = "https://www.delfontmackintosh.co.uk/whats-on/august-osage-county"
+cast    = ["Lesley Manville", "Anna Maxwell Martin", "Jamie Parker", "Katie Brayben", "Felicity Montagu"]
+rating_source = "Previews from 20 January; no reviews yet"
+details = "Tracy Letts's Pulitzer-winning black comedy about the Weston family, gathered in their Oklahoma home after the father goes missing. Jeremy Herrin directs; about 3h20 with two intervals."
+added   = "2026-12-13"
+
+[[event]]
+title   = "John Proctor Is the Villain"
+venue   = "Wyndham's Theatre"
+start   = "2027-02-02"
+end     = "2027-04-24"
+url     = "https://www.delfontmackintosh.co.uk/whats-on/john-proctor-is-the-villain"
+rating  = 3.7
+rating_source = "Royal Court run: FT ★★★★★, Telegraph ★★★★, Standard ★★★★, Time Out ★★★★, Guardian ★★★, Times ★★★, Stage ★★★"
+details = "Kimberly Belflower's Broadway hit, transferring after a sold-out Royal Court run: small-town schoolgirls study The Crucible as #MeToo breaks. Danya Taymor directs; 1h45, no interval."
+added   = "2026-12-13"
+
+[[event]]
+title   = "No Man's Land"
+venue   = "Donmar Warehouse"
+start   = "2027-02-13"
+end     = "2027-04-10"
+url     = "https://www.donmarwarehouse.com/events/no-mans-land"
+cast    = ["Simon Russell Beale", "Rupert Everett"]
+rating_source = "Previews from 13 February; no reviews yet"
+details = "Harold Pinter's funny, unsettling play: a wealthy writer brings a down-at-heel poet home for a nightcap, and two younger men change the evening. Patrick Marber directs."
+must_see = true
+added   = "2026-12-13"
+
+[[event]]
+title   = "Amadeus"
+venue   = "Noël Coward Theatre"
+start   = "2027-04-17"
+end     = "2027-08-07"
+url     = "https://www.delfontmackintosh.co.uk/whats-on/amadeus"
+cast    = ["Michael Sheen", "Callum Scott Howells"]
+rating_source = "Previews from 17 April; no reviews yet"
+details = "Peter Shaffer's drama of the Viennese court composer Salieri and his envy of the young Mozart. Jeremy Herrin directs, with Sheen as Salieri and Scott Howells as Mozart."
+added   = "2026-12-13"

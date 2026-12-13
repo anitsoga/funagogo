@@ -1,0 +1,29 @@
+# YOUR TASTE, beyond what Spotify already knows.
+#
+# Spotify (once connected) is the main signal: the artists you play most, follow and like.
+# Names here are treated like favourites on top of that. Artists *similar* to all of these
+# (from Deezer's related-artists data) count too, a bit less.
+
+[classical]
+# Concerts whose programme includes these composers are picked.
+composers = ["Brahms", "Arensky", "Schumann", "Chopin", "Dvořák", "Tchaikovsky"]
+# Performers you love (pianists, quartets, conductors...).
+performers = []
+
+[jazz]
+artists = []
+# Also show "very big names everyone likes", even if you don't play them:
+# a gig counts as a big name when the act has at least this many Deezer fans.
+big_name_fans = 100000
+
+[nightout]
+# From your message; Spotify will confirm the exact names once connected.
+artists = ["Dusky", "WAX", "O'Flynn", "Laurence Guy", "Joy Orbison", "Model Man", "Soul Wun"]
+
+[ignore]
+# Artist names that cause wrong matches (e.g. a band called "Sunday").
+artists = []
+
+[deezer_ids]
+# When a name is shared by several artists, the right one on Deezer (used for "similar artists").
+"WAX" = 14309919          # René Pawlowitz's techno alias, not the German rapper

@@ -1,0 +1,120 @@
+# NIGHT OUT: club nights and DJs you'd like (taste.toml + Spotify + similar artists).
+# Same [[place]] format as classical.toml.
+
+[section]
+title = "Night out"
+intro = "DJs and club nights worth staying up for."
+
+# Your artists (Spotify + taste.toml + similar), wherever they play in London.
+# Reads Songkick's whole London calendar (~100 pages, ~2.5 min) once per run; the same
+# place on the Other gigs page reuses it. Only gigs with one of your artists are kept, and
+# "#electronic" leaves out acts Songkick files only under other genres (rock, pop...).
+[[place]]
+name    = "Songkick"
+scan    = "https://www.songkick.com/metro-areas/24426-uk-london#electronic"
+reader  = "artist_search"
+listing = true
+tags    = ["house", "techno", "disco"]
+
+# ---- Clubs. Most sell through DICE, whose venue pages list every night (line-ups from
+# each night's DICE page, or from its title when the promoter left the line-up empty).
+# XOYO and Venue MOT come from Skiddle, which sometimes answers with a bot check; on
+# those days the last results are kept.
+
+[[place]]
+name   = "fabric"
+scan   = "https://www.fabriclondon.com/whats-on"
+reader = "fabric"
+area   = "Farringdon"
+link   = "https://www.fabriclondon.com"
+tags   = ["house", "techno"]
+
+[[place]]
+name   = "Phonox"
+scan   = "https://dice.fm/venue/phonox-zd8e"
+reader = "dice_venue"
+area   = "Brixton"
+link   = "https://www.phonox.co.uk"
+tags   = ["house", "disco"]
+
+[[place]]
+name   = "Village Underground"
+scan   = "https://dice.fm/venue/village-underground-wwop"
+reader = "dice_venue"
+area   = "Shoreditch"
+link   = "https://villageunderground.co.uk"
+tags   = ["house", "techno"]
+
+[[place]]
+name   = "EartH"
+scan   = "https://dice.fm/venue/earth-76a7"
+reader = "dice_venue"
+area   = "Dalston"
+link   = "https://earthackney.co.uk"
+tags   = ["house"]
+
+[[place]]
+name   = "XOYO"
+scan   = "https://www.skiddle.com/whats-on/London/XOYO/"
+reader = "skiddle_venue"
+area   = "Shoreditch"
+link   = "https://www.xoyo.co.uk"
+tags   = ["house", "techno"]
+
+[[place]]
+name   = "FOLD"
+scan   = "https://dice.fm/venue/fold-q5ka"
+reader = "dice_venue"
+area   = "Canning Town"
+link   = "https://www.fold.london"
+tags   = ["techno"]
+
+[[place]]
+name   = "Venue MOT"
+scan   = "https://www.skiddle.com/whats-on/London/Venue-MOT/"
+reader = "skiddle_venue"
+area   = "South Bermondsey"
+tags   = ["techno"]
+
+[[place]]
+name   = "The Cause"
+scan   = "https://supportthecause.co.uk/whats-on"
+reader = "thecause"
+area   = "Canning Town"
+link   = "https://supportthecause.co.uk"
+tags   = ["house", "techno"]
+
+[[place]]
+name   = "E1"
+scan   = "https://dice.fm/venue/e1-r3dy"
+reader = "dice_venue"
+area   = "Wapping"
+link   = "https://www.e1ldn.co"
+tags   = ["house", "techno"]
+
+[[place]]
+name   = "KOKO"
+scan   = "https://dice.fm/venue/koko-z9b7"
+reader = "dice_venue"
+area   = "Camden"
+link   = "https://www.koko.co.uk"
+tags   = ["house"]
+
+[[place]]
+name   = "Colour Factory"
+scan   = "https://dice.fm/venue/colour-factory-z6v7"
+reader = "dice_venue"
+area   = "Hackney Wick"
+tags   = ["house", "disco"]
+
+# Studio 9294 now trades as No90 (Number 90); its old DICE page is empty.
+[[place]]
+name   = "No90 (Studio 9294)"
+scan   = "https://dice.fm/venue/number-90-4rwy"
+reader = "dice_venue"
+area   = "Hackney Wick"
+tags   = ["house", "disco"]
+
+# Not scanned: Corsica Studios (its site answers "503 not available"; it sells through
+# Resident Advisor, which refuses automated visits). Its nights still appear via Songkick
+# above when Songkick lists them.

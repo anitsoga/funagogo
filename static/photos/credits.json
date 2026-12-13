@@ -1,0 +1,62 @@
+[
+ {
+  "slot": "header",
+  "photographer": "Tom Fisk",
+  "source_url": "https://www.pexels.com/photo/close-up-of-vinyls-20766118/",
+  "licence": "Pexels License"
+ },
+ {
+  "slot": "home",
+  "photographer": "Anastasia Saldatava",
+  "source_url": "https://unsplash.com/photos/7Ys0u4woGQs",
+  "licence": "Unsplash License"
+ },
+ {
+  "slot": "classical",
+  "photographer": "Sou Jest",
+  "source_url": "https://unsplash.com/photos/660YOdYBbYc",
+  "licence": "Unsplash License"
+ },
+ {
+  "slot": "jazz",
+  "photographer": "Andrea Quiroz",
+  "source_url": "https://unsplash.com/photos/qdsrJGWPnno",
+  "licence": "Unsplash License"
+ },
+ {
+  "slot": "nightout",
+  "photographer": "Honey Fangs",
+  "source_url": "https://unsplash.com/photos/0fc0ffWRNsU",
+  "licence": "Unsplash License"
+ },
+ {
+  "slot": "theatre",
+  "photographer": "nooooodles 1337",
+  "source_url": "https://unsplash.com/photos/m3th3rIQ9-w",
+  "licence": "Unsplash License"
+ },
+ {
+  "slot": "movies",
+  "photographer": "Jeremy Yap",
+  "source_url": "https://unsplash.com/photos/J39X2xX_8CQ",
+  "licence": "Unsplash License"
+ },
+ {
+  "slot": "gigs",
+  "photographer": "Vishnu R Nair",
+  "source_url": "https://unsplash.com/photos/m1WZS5ye404",
+  "licence": "Unsplash License"
+ },
+ {
+  "slot": "greatness",
+  "photographer": "Barney Goodman",
+  "source_url": "https://unsplash.com/photos/6jM11cIenb0",
+  "licence": "Unsplash License"
+ },
+ {
+  "slot": "new",
+  "photographer": "Edu Grande",
+  "source_url": "https://unsplash.com/photos/0vY082Un2pk",
+  "licence": "Unsplash License"
+ }
+]

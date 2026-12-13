@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build the website in site/ from sources/*.toml (your lists) and data/*.json (scan results).
+"""Build the website in site/ from your lists (sources/), the scan results (data/<page>.json)
+and your taste (data/artists.json, data/enrich.json). Only what you'd like makes it onto a page.
 
 Usage:  python3 scanner/build.py      then open site/index.html in a browser.
 """
@@ -9,269 +10,418 @@ import html
 import json
 import re
 import shutil
+import sys
 import tomllib
-import unicodedata
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote_plus
 from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import taste  # noqa: E402
+from taste import norm  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 CONFIG = tomllib.loads((ROOT / "site.toml").read_text())
+TASTE = tomllib.loads((ROOT / "sources" / "taste.toml").read_text())
 TZ = ZoneInfo(CONFIG.get("timezone", "Europe/London"))
 NEW_DAYS = int(CONFIG.get("new_days", 7))
 NOW = datetime.now(TZ)
 TODAY = NOW.date()
 esc = html.escape
 
+# Short labels for the shelf, and the words for pages that are picked from the others.
+SPINES = {"classical": "Classical", "jazz": "Jazz & blues", "nightout": "Night out",
+          "greatness": "Greatness", "theatre": "Theatre", "movies": "Movies",
+          "gigs": "Other gigs", "new": "New"}
+DERIVED = {
+    "greatness": ("Guaranteed greatness", "What your taste says you'll love, and the unmissable."),
+    "new": ("New", "Just announced, and your kind of thing."),
+}
+MUSIC = ("classical", "jazz", "nightout", "gigs")
+ALWAYS_IGNORE = {"various artists", "london", "jazz", "house", "live", "dj", "intro", "unknown artist"}
+MOVIE_BAR = float(CONFIG.get("film_rating_bar", 4.0))      # mainstream films need this /5
+
 
 def slug(s: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+    return re.sub(r"[^a-z0-9]+", "-", norm(s).lower()).strip("-")
 
 
-def norm(s: str) -> str:
-    s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", s.replace("&", " and ").replace("’", "'")).strip()
+def day(iso: str) -> date:
+    return date.fromisoformat(iso[:10])
 
 
-# Artist names too generic to match safely; add your own under [follow] ignore = [...]
-ALWAYS_IGNORE = {"various artists", "london", "jazz", "house", "live", "dj", "intro", "unknown artist"}
-
+# ---------------------------------------------------------------- taste matching
 
 class Fans:
-    """Artists you listen to (Spotify, plus any [follow] artists lists) and finding them in event text."""
+    """Artists you listen to (Spotify, your lists, similar ones), found in event text."""
 
-    def __init__(self):
-        spotify_file = ROOT / "data" / "spotify.json"
-        self.spotify = json.loads(spotify_file.read_text()) if spotify_file.exists() else None
-        artists = {a["name"]: dict(a) for a in (self.spotify or {}).get("artists", [])}
-        ignore = set(ALWAYS_IGNORE)
-        for section in CONFIG["sections"]:
-            follow = tomllib.loads((ROOT / "sources" / f"{section}.toml").read_text()).get("follow", {})
-            ignore |= {norm(x).lower() for x in follow.get("ignore", [])}
-            for name in follow.get("artists", []):
-                a = artists.setdefault(name, {"name": name, "score": 0.0})
-                a["score"] += 5.0
-                a["why"] = "on your list"
-        self.phrases = []      # multi-word names: matched anywhere in the text
-        self.words = {}        # one-word names: must be a whole billed act, see match()
-        for a in artists.values():
+    SPLIT = re.compile(r"\s*(?:[:\-–—+,/|()\[\]•·!]|\band\b|\bwith\b|\bfeat\.?|\bft\.?|\bb2b\b|\bx\b|\bvs\.?"
+                       r"|\bpresents?\b|\blive\b|\bdj set\b|\bplays\b|\bsupport\b|\bguests?\b|\ball night long\b)\s*", re.I)
+
+    def __init__(self, artists: list[dict]):
+        self.phrases, self.words = [], {}
+        for a in artists:
             n = norm(a["name"]).lower()
-            if len(n) < 2 or n in ignore:
+            if len(n) < 2 or n in ALWAYS_IGNORE:
                 continue
             if " " in n:
                 self.phrases.append((a, re.compile(rf"(?<!\w){re.escape(n)}(?!\w)")))
             elif a["score"] > self.words.get(n, {"score": -1})["score"]:
-                self.words[n] = a
-
-    # Where one act ends and the next begins in a billing like "Bonobo (DJ set) + Kokoroko with guests"
-    SPLIT = re.compile(r"\s*(?:[:\-–—+,/|()\[\]•·!]|\band\b|\bwith\b|\bfeat\.?|\bft\.?|\bb2b\b|\bx\b|\bvs\.?"
-                       r"|\bpresents?\b|\blive\b|\bdj set\b|\bplays\b|\bsupport\b|\bguests?\b)\s*", re.I)
+                self.words[n] = a       # one-word names must be a whole billed act
 
     def match(self, texts: list[str]) -> dict | None:
         texts = [norm(t).lower() for t in texts if t]
-        found = [a for a, pattern in self.phrases if any(pattern.search(t) for t in texts)]
+        found = [a for a, p in self.phrases if any(p.search(t) for t in texts)]
         acts = {s.strip() for t in texts for s in self.SPLIT.split(t)}
         found += [self.words[s] for s in acts if s in self.words]
         if not found:
             return None
-        a = max(found, key=lambda a: a["score"])              # strongest artist wins
-        return {"name": a["name"], "why": a.get("why", ""), "tier": "top" if a["score"] >= 2.0 else "listen"}
+        a = max(found, key=lambda a: a["score"])
+        tier = "similar" if a.get("source") == "similar" else ("top" if a["score"] >= 2.0 else "listen")
+        return {"name": a["name"], "why": a.get("why", ""), "tier": tier, "score": a["score"]}
 
 
-# ---------------------------------------------------------------- data
+class Composers:
+    def __init__(self, composers: list[dict]):
+        self.items = [(c, re.compile(r"(?<!\w)(?:" + "|".join(re.escape(s) for s in c["spellings"]) + r")(?!\w)"))
+                      for c in composers]
 
-def load(section: str, fans: Fans) -> dict:
-    cfg = tomllib.loads((ROOT / "sources" / f"{section}.toml").read_text())
-    data_file = ROOT / "data" / f"{section}.json"
+    def match(self, texts: list[str]) -> list[dict]:
+        t = norm(" | ".join(x for x in texts if x)).lower()
+        return [c for c, p in self.items if p.search(t)]
+
+
+# ---------------------------------------------------------------- loading
+
+def load_page(page: str) -> dict:
+    cfg = tomllib.loads((ROOT / "sources" / f"{page}.toml").read_text())
+    data_file = ROOT / "data" / f"{page}.json"
     data = json.loads(data_file.read_text()) if data_file.exists() else {}
     scanned = data.get("sources", {})
-    places = cfg.get("place", [])
-
     events: dict[tuple, dict] = {}
     statuses = []
-    for place in places:
+    for place in cfg.get("place", []):
         place.setdefault("tags", [])
-        place["count"] = 0
         urls = place.get("scan") or []
         for url in [urls] if isinstance(urls, str) else urls:
             src = scanned.get(url)
-            if not src:
-                statuses.append({"place": place["name"], "url": url, "status": "pending", "events": [], "message": ""})
-                continue
-            statuses.append(src)
-            for ev in src.get("events", []):
-                last = date.fromisoformat((ev.get("end") or ev["start"])[:10])
-                if last < TODAY:
+            statuses.append(src or {"place": place["name"], "url": url, "status": "pending", "events": []})
+            for ev in (src or {}).get("events", []):
+                if day(ev.get("end") or ev["start"]) < TODAY:
                     continue
-                key = (slug(ev["title"]), ev["start"][:10])       # same gig listed twice -> once
+                key = (slug(ev["title"]), ev["start"][:16])
                 if key in events:
-                    events[key]["tags"] = sorted(set(events[key]["tags"]) | set(place["tags"]))
                     continue
-                place["count"] += 1
-                seen = ev.get("first_seen")
-                events[key] = {
-                    **ev,
-                    "place": place["name"],
-                    "area": place.get("area", ""),
-                    "listing": bool(place.get("listing")),
-                    "tags": list(place["tags"]),
-                    "fan": fans.match([ev["title"], *ev.get("performers", [])]),
-                    "new": bool(seen) and datetime.fromisoformat(seen) >= NOW - timedelta(days=NEW_DAYS),
-                }
-    return {
-        "slug": section,
-        "title": cfg.get("section", {}).get("title", section.title()),
-        "intro": cfg.get("section", {}).get("intro", ""),
-        "places_first": cfg.get("section", {}).get("places_first", False),
-        "places": places,
-        "events": sorted(events.values(), key=lambda e: e["start"]),
-        "statuses": statuses,
-        "scanned_at": data.get("scanned_at", ""),
-        "raw": data,
-    }
+                events[key] = {**ev, "page": page, "place": place["name"], "area": place.get("area", ""),
+                               "listing": bool(place.get("listing")), "place_tags": place["tags"]}
+    for ev in cfg.get("event", []):                       # curated entries (theatre)
+        start = str(ev.get("start") or TODAY.isoformat())
+        end = str(ev.get("end") or "")
+        if end and day(end) < TODAY:
+            continue
+        events[(slug(ev["title"]), "curated")] = {
+            **ev, "page": page, "start": start, "end": end, "all_day": "T" not in start,
+            "place": ev.get("venue", ""), "area": "", "listing": False, "place_tags": [],
+            "first_seen": f"{ev['added']}T00:00" if ev.get("added") else None, "curated": True}
+    section = cfg.get("section", {})
+    return {"slug": page, "title": section.get("title", page.title()), "intro": section.get("intro", ""),
+            "events": list(events.values()), "statuses": statuses, "scanned_at": data.get("scanned_at", ""),
+            "raw": data}
 
 
-# ---------------------------------------------------------------- pieces of HTML
+# ---------------------------------------------------------------- picking
 
-def fmt_time(ev: dict) -> str:
-    return "" if ev["all_day"] else ev["start"][11:16]
+def sticker(text: str, kind: str, why: str = "") -> dict:
+    return {"text": text, "kind": kind, "why": why}
 
 
-def badges(ev: dict) -> str:
+def fan_sticker(fan: dict) -> dict:
+    return sticker(f"♫ {fan['name']}", fan["tier"], fan["why"])
+
+
+def stars(rating: float) -> str:
+    full = int(rating + 0.25)
+    return "★" * full + ("½" if 0.25 <= rating - int(rating) < 0.75 and full == int(rating) else "")
+
+
+def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dict]:
+    """The events on this page you'd like, each with a score, stickers and filter keys."""
+    picked = []
+    big_bar = TASTE.get("jazz", {}).get("big_name_fans", 100000)
+    for ev in page["events"]:
+        names = [ev["title"], *ev.get("performers", [])]
+        st, keys, score, great = [], [], 0.0, False
+        if page["slug"] == "classical":
+            comps = composers.match([ev["title"], ev.get("details", ""), *ev.get("performers", [])])
+            fan = fans.match(names)
+            if fan and fan["tier"] == "similar":
+                fan = None
+            score = sum(c["score"] for c in comps[:3]) + (fan["score"] if fan else 0)
+            st = [sticker(f"♪ {c['name']}", "composer", c["why"]) for c in comps] + ([fan_sticker(fan)] if fan else [])
+            keys = [slug(c["name"]) for c in comps] + (["fan"] if fan else [])
+            great = score >= 4
+        elif page["slug"] in ("jazz", "nightout", "gigs"):
+            fan = fans.match(names)
+            if fan:
+                score, st, keys = fan["score"], [fan_sticker(fan)], [fan["tier"]]
+                great = fan["tier"] == "top"
+            elif page["slug"] == "jazz":
+                fan_count = max((enrich.get("fans", {}).get(norm(n).lower(), 0) for n in acts_of(ev)), default=0)
+                if fan_count >= big_bar:
+                    score, keys = 0.8, ["big"]
+                    st = [sticker("★ Big name", "big", f"{fan_count / 1000:.0f}k fans on Deezer")]
+        elif page["slug"] == "theatre":
+            if "musical" in [t.lower() for t in ev.get("tags", [])]:
+                continue
+            r = ev.get("rating")
+            score = (r or 3.5) + (1 if ev.get("must_see") else 0)
+            if r:
+                st.append(sticker(f"{stars(r)} {r:g}/5", "rating", ev.get("rating_source", "")))
+            if ev.get("must_see"):
+                st.insert(0, sticker("Must see", "must"))
+            great = bool(ev.get("must_see")) or (r or 0) >= 4.6
+            keys = ["must"] if ev.get("must_see") else []
+        if score <= 0:
+            continue
+        picked.append({**ev, "kind": "run" if is_run(ev) else "event", "score": score,
+                       "stickers": st, "keys": keys, "great": great, "new": is_new(ev)})
+    return picked
+
+
+def acts_of(ev: dict) -> list[str]:
+    acts = list(ev.get("performers", []))
+    first = Fans.SPLIT.split(ev["title"])[0].strip()
+    return acts + ([first] if first else [])
+
+
+def is_run(ev: dict) -> bool:
+    return bool(ev.get("end")) and (day(ev["end"]) - day(ev["start"])).days >= 3
+
+
+def is_new(ev: dict) -> bool:
+    seen = ev.get("first_seen")
+    return bool(seen) and datetime.fromisoformat(seen).replace(tzinfo=None) >= NOW.replace(tzinfo=None) - timedelta(days=NEW_DAYS)
+
+
+def pick_movies(page: dict, enrich: dict) -> list[dict]:
+    """Screenings grouped into films: all films at your cinemas, mainstream ones only if great."""
+    films: dict[str, dict] = {}
+    ratings = enrich.get("films", {})
+    for ev in page["events"]:
+        key = slug(ev["title"])
+        f = films.setdefault(key, {"title": ev["title"], "kind": "film", "page": "movies", "screenings": [],
+                                   "details": ev.get("details", ""), "url": ev.get("url", ""), "repertory": False,
+                                   "first_seen": ev.get("first_seen"), "cast": ev.get("cast", [])})
+        f["screenings"].append({"place": ev["place"], "start": ev["start"], "all_day": ev.get("all_day"),
+                                "url": ev.get("url", "")})
+        f["repertory"] |= "repertory" in ev["place_tags"]
+        if ev.get("rating") is not None and "rating" not in f:
+            f["rating"], f["rating_source"] = ev["rating"], ev.get("rating_source", "")
+        if ev.get("first_seen") and (not f["first_seen"] or ev["first_seen"] < f["first_seen"]):
+            f["first_seen"] = ev["first_seen"]
     out = []
-    if ev.get("fan"):
-        fan = ev["fan"]
-        out.append(f'<span class="badge fan {fan["tier"]}">♫ {esc(fan["name"])}</span>')
-        if fan["why"]:
-            out.append(f'<span class="why">{esc(fan["why"])}</span>')
-    if ev.get("new"):
-        out.append('<span class="badge new">New</span>')
-    out += [f'<span class="tag">{esc(t)}</span>' for t in ev["tags"]]
-    return "".join(out)
+    for key, f in films.items():
+        r = ratings.get(key)
+        if r and "rating" not in f:
+            f["rating"], f["rating_source"], f["rating_url"] = r[0], r[1], r[2] if len(r) > 2 else ""
+        rating = f.get("rating")
+        if not f["repertory"] and (rating or 0) < MOVIE_BAR:
+            continue
+        f["screenings"].sort(key=lambda s: s["start"])
+        f["start"] = f["screenings"][0]["start"]
+        f["score"] = rating or 3.0
+        f["great"] = (rating or 0) >= 4.5
+        f["new"] = is_new(f)
+        f["stickers"] = ([sticker(f"{stars(rating)} {rating:g}/5", "rating", f.get("rating_source", ""))] if rating else [])
+        f["keys"] = ["repertory" if f["repertory"] else "release"]
+        out.append(f)
+    return out
 
 
-def event_item(ev: dict) -> str:
-    d = date.fromisoformat(ev["start"][:10])
-    if ev.get("listing") and ev.get("venue"):       # multi-venue page: name the actual venue
-        meta = [fmt_time(ev), ev["venue"], f'via {ev["place"]}']
-    else:
-        meta = [fmt_time(ev), ev["place"], ev.get("area", "")]
-    if ev.get("end") and ev["end"][:10] != ev["start"][:10]:
-        meta.append("until " + date.fromisoformat(ev["end"][:10]).strftime("%-d %b"))
-    title = esc(ev["title"])
-    title = f'<a href="{esc(ev["url"])}" rel="noopener">{title}</a>' if ev.get("url") else title
+# ---------------------------------------------------------------- HTML pieces
+
+def fmt_when(ev: dict) -> str:
+    d = day(ev["start"])
+    t = "" if ev.get("all_day") else f" · {ev['start'][11:16]}"
+    return f"{d:%a %-d %b}{t}"
+
+
+def stickers_html(item: dict) -> str:
+    out = []
+    for s in item.get("stickers", []):
+        out.append(f'<span class="sticker {s["kind"]}">{esc(s["text"])}</span>')
+        if s["why"]:
+            out.append(f'<span class="why">{esc(s["why"])}</span>')
+    if item.get("new"):
+        out.append('<span class="sticker new">New</span>')
+    return f'<p class="stickers">{"".join(out)}</p>' if out else ""
+
+
+def title_html(item: dict) -> str:
+    t = esc(item["title"])
+    return f'<a href="{esc(item["url"])}" rel="noopener">{t}</a>' if item.get("url") else t
+
+
+def where(item: dict) -> str:
+    if item.get("listing") and item.get("venue"):
+        return f'{item["venue"]} · via {item["place"]}'
+    return " · ".join(x for x in [item.get("place", ""), item.get("area", "")] if x)
+
+
+def card(item: dict) -> str:
+    keys = " ".join(item.get("keys", [])) + (" new" if item.get("new") else "")
+    attrs = f'data-keys="{esc(keys.strip())}"'
+    details = item.get("details", "")
+    details_html = (f'<p class="details">{esc(details[:240])}{"…" if len(details) > 240 else ""}</p>'
+                    if details and item["page"] in ("classical", "theatre", "movies") else "")
+    if item["kind"] == "film":
+        times = "".join(
+            f'<li><b>{esc(place)}</b> ' + " · ".join(
+                f'<a href="{esc(s["url"])}" rel="noopener">{day(s["start"]):%a %-d}{"" if s.get("all_day") else " " + s["start"][11:16]}</a>'
+                if s.get("url") else f'{day(s["start"]):%a %-d}' for s in shows[:4]) + "</li>"
+            for place, shows in group_by_place(item["screenings"]).items())
+        return f"""
+<li class="card film" {attrs}>
+  <div class="reel" aria-hidden="true"></div>
+  <div class="body">
+    <h3>{title_html(item)}</h3>
+    {stickers_html(item)}{details_html}
+    <ul class="times">{times}</ul>
+  </div>
+</li>"""
+    if item["kind"] == "run":
+        end = day(item["end"])
+        running = day(item["start"]) <= TODAY
+        when = f"Now on · until {end:%a %-d %b}" if running else f"From {day(item['start']):%a %-d %b} · until {end:%-d %b}"
+        cast = f'<p class="cast">With {esc(", ".join(item["cast"]))}</p>' if item.get("cast") else ""
+        return f"""
+<li class="card ticket" {attrs}>
+  <div class="stub" aria-hidden="true"><span>until</span><b>{end.day}</b><span>{end:%b}</span></div>
+  <div class="body">
+    <p class="when">{esc(when)}</p>
+    <h3>{title_html(item)}</h3>
+    <p class="where">{esc(where(item))}</p>{cast}
+    {stickers_html(item)}{details_html}
+  </div>
+</li>"""
+    d = day(item["start"])
     return f"""
-      <li class="ev" data-tags="{' '.join(slug(t) for t in ev['tags'])}" data-fan="{ev['fan']['tier'] if ev.get('fan') else ''}" data-new="{int(ev.get('new', False))}">
-        <time class="when" datetime="{esc(ev['start'])}"><span class="dow">{d:%a}</span><span class="day">{d.day}</span><span class="mon">{d:%b}</span></time>
-        <div class="what">
-          <h3>{title}</h3>
-          <p class="meta">{esc(' · '.join(m for m in meta if m))}</p>
-          <p class="labels">{badges(ev)}</p>
-        </div>
-      </li>"""
+<li class="card ev" {attrs}>
+  <div class="disc" aria-hidden="true"><div class="label"><b>{d.day}</b><span>{d:%b}</span></div></div>
+  <div class="body">
+    <p class="when">{esc(fmt_when(item))}</p>
+    <h3>{title_html(item)}</h3>
+    <p class="where">{esc(where(item))}</p>
+    {stickers_html(item)}{details_html}
+  </div>
+</li>"""
 
 
-def events_block(sec: dict) -> str:
-    if not sec["events"]:
-        if any(p.get("scan") for p in sec["places"]):
-            msg = "Nothing coming up found yet. The places below are checked every day."
-        else:
-            msg = f"No places to check yet. Add some to <code>sources/{sec['slug']}.toml</code>."
-        return f'<section class="events"><h2>Coming up</h2><p class="empty">{msg}</p></section>'
+def group_by_place(screenings: list[dict]) -> dict[str, list]:
+    out: dict[str, list] = {}
+    for s in screenings:
+        out.setdefault(s["place"], []).append(s)
+    return out
+
+
+def item_list(items: list[dict], by_month: bool = True) -> str:
+    if not by_month:
+        return f'<div class="group"><ul class="cards">{"".join(card(i) for i in items)}</ul></div>'
     months: dict[str, list] = {}
-    for ev in sec["events"]:
-        months.setdefault(date.fromisoformat(ev["start"][:10]).strftime("%B %Y"), []).append(ev)
-    groups = "".join(
-        f'<div class="group"><h3 class="month">{m}</h3><ul class="evlist">{"".join(event_item(e) for e in evs)}</ul></div>'
-        for m, evs in months.items())
-    return f'<section class="events"><h2>Coming up</h2>{groups}<p class="empty filtered" hidden>Nothing matches this filter.</p></section>'
+    for i in items:
+        label = "Now on" if i["kind"] == "run" and day(i["start"]) <= TODAY else day(i["start"]).strftime("%B %Y")
+        months.setdefault(label, []).append(i)
+    return "".join(f'<div class="group"><h3 class="month">{m}</h3><ul class="cards">{"".join(card(i) for i in its)}</ul></div>'
+                   for m, its in months.items())
 
 
-def place_item(p: dict) -> str:
-    query = ", ".join(x for x in [p.get("address") or p["name"], p.get("area", ""), "London"] if x)
-    name = esc(p["name"])
-    name = f'<a href="{esc(p["link"])}" rel="noopener">{name}</a>' if p.get("link") else name
-    bits = [f'<a href="https://www.google.com/maps/search/?api=1&amp;query={quote_plus(query)}" rel="noopener">Map</a>']
-    if p.get("count"):
-        bits.insert(0, f'{p["count"]} coming up')
-    tags = "".join(f'<span class="tag">{esc(t)}</span>' for t in p["tags"])
-    notes = f'<p class="notes">{esc(p["notes"])}</p>' if p.get("notes") else ""
-    area = f' <span class="area">{esc(p["area"])}</span>' if p.get("area") else ""
-    return f"""
-      <li class="place" data-tags="{' '.join(slug(t) for t in p['tags'])}">
-        <h3>{name}{area}</h3>{notes}
-        <p class="labels">{tags}<span class="links">{' · '.join(bits)}</span></p>
-      </li>"""
-
-
-def places_block(sec: dict) -> str:
-    if not sec["places"]:
+def chips(items: list[dict]) -> str:
+    labels = {"top": "♫ Your favourites", "listen": "♫ You listen to", "similar": "≈ Similar to yours",
+              "big": "★ Big names", "must": "Must see", "new": "New", "repertory": "Your cinemas",
+              "release": "New releases"}
+    counts = Counter(k for i in items for k in i.get("keys", []) + (["new"] if i.get("new") else []))
+    for i in items:                                      # composer chips use the composer's name
+        for s in i.get("stickers", []):
+            if s["kind"] == "composer":
+                labels.setdefault(slug(s["text"][2:]), s["text"])
+    if len(counts) < 2:
         return ""
-    title = "Places" if sec["places_first"] else "Places checked"
-    items = "".join(place_item(p) for p in sorted(sec["places"], key=lambda p: p["name"].lower()))
-    return f'<section class="places"><h2>{title}</h2><div class="group"><ul class="placelist">{items}</ul></div></section>'
+    out = ['<button class="chip" data-filter="all" aria-pressed="true">All</button>']
+    out += [f'<button class="chip" data-filter="{esc(k)}" aria-pressed="false">{esc(labels.get(k, k))}</button>'
+            for k, _ in counts.most_common()]
+    return f'<nav class="chips" aria-label="Filter">{"".join(out)}</nav>'
 
 
-def filter_bar(sec: dict) -> str:
-    counts = Counter(t for e in sec["events"] for t in e["tags"]) + Counter(t for p in sec["places"] for t in p["tags"])
-    chips = ['<button class="chip" data-filter="all" aria-pressed="true">All</button>']
-    if any(e["fan"] for e in sec["events"]):
-        chips.append('<button class="chip" data-filter="fan" aria-pressed="false">♫ Artists you listen to</button>')
-    if any(e["new"] for e in sec["events"]):
-        chips.append('<button class="chip" data-filter="new" aria-pressed="false">New this week</button>')
-    chips += [f'<button class="chip" data-filter="{slug(t)}" aria-pressed="false">{esc(t)}</button>'
-              for t, _ in counts.most_common()]
-    return f'<nav class="filters" aria-label="Filter">{"".join(chips)}</nav>' if len(chips) > 1 else ""
+EMPTY = {
+    "classical": "No concerts with your composers found yet. They appear here as the venues are checked.",
+    "jazz": "No gigs by your artists yet. Connect Spotify and they'll show up here.",
+    "nightout": "No nights with your DJs yet. Connect Spotify for many more matches.",
+    "gigs": "Nothing yet. Once Spotify is connected, gigs by everyone you listen to land here.",
+    "theatre": "No plays picked yet.",
+    "movies": "No films yet.",
+    "greatness": "Nothing certain yet. Connect Spotify and this fills with sure things.",
+    "new": "Nothing new this week.",
+}
 
 
-def status_block(sec: dict, fans: Fans) -> str:
-    label = {"ok": "✓", "empty": "no events found", "error": "couldn't load, showing last results", "pending": "not checked yet"}
+def status_block(page: dict, picked: int, taste_info: dict) -> str:
+    label = {"ok": "✓", "empty": "nothing found", "error": "couldn't load (last results kept)", "pending": "not checked yet"}
     rows = "".join(
         f'<tr class="st-{esc(s["status"])}"><td><a href="{esc(s["url"])}" rel="noopener">{esc(s["place"])}</a></td>'
-        f'<td>{len(s.get("events", []))}</td><td>{esc(label.get(s["status"], s["status"]))}'
-        f'{" <small>" + esc(s["message"]) + "</small>" if s.get("message") and s["status"] == "error" else ""}</td></tr>'
-        for s in sec["statuses"])
-    if sec["slug"] == "music":
-        if fans.spotify:
-            got = datetime.fromisoformat(fans.spotify["fetched_at"])
-            rows += (f'<tr class="st-ok"><td>Spotify</td><td></td><td>✓ {len(fans.spotify["artists"])} artists, '
-                     f'updated {got:%-d %b}</td></tr>')
-        else:
-            rows += '<tr class="st-empty"><td>Spotify</td><td></td><td>not connected</td></tr>'
+        f'<td>{len(s.get("events", []))}</td><td>{esc(label.get(s["status"], s["status"]))}</td></tr>'
+        for s in page.get("statuses", []))
+    if page["slug"] in MUSIC:
+        rows += (f'<tr class="st-{"ok" if taste_info["spotify"] else "empty"}"><td>Spotify</td><td></td><td>'
+                 f'{"✓ " + taste_info["spotify"] if taste_info["spotify"] else "not connected"}</td></tr>')
     if not rows:
         return ""
-    problems = sum(s["status"] != "ok" for s in sec["statuses"])
-    summary = f'{len(sec["statuses"])} pages checked' + (f', {problems} need a look' if problems else "")
-    when = f' · last check {datetime.fromisoformat(sec["scanned_at"]):%-d %b, %H:%M}' if sec["scanned_at"] else ""
-    return (f'<details class="status"><summary>{summary}{when}</summary>'
-            f'<table><thead><tr><th>Page</th><th>Events</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table></details>')
+    total = sum(len(s.get("events", [])) for s in page.get("statuses", []))
+    when = (f' · last check {datetime.fromisoformat(page["scanned_at"]):%-d %b, %H:%M}'
+            if page.get("scanned_at") else "")
+    return (f'<details class="status"><summary>{picked} picked for you from {total} listings{when}</summary>'
+            f'<table><thead><tr><th>Source</th><th>Listings</th><th>Status</th></tr></thead><tbody>{rows}</tbody>'
+            f'</table></details>')
 
 
-def page(title: str, body: str, current: str, sections: list[dict]) -> str:
-    nav = "".join(
-        f'<a href="{s["slug"]}.html"{" aria-current=page" if s["slug"] == current else ""}>{esc(s["title"])}</a>'
-        for s in sections)
-    site_title = esc(CONFIG.get("title", "Hobbies"))
-    full_title = site_title if current == "home" else f"{esc(title)} · {site_title}"
+def credits_html() -> str:
+    f = ROOT / "static" / "photos" / "credits.json"
+    if not f.exists():
+        return ""
+    items = json.loads(f.read_text())
+    links = ", ".join(f'<a href="{esc(c["source_url"])}" rel="noopener">{esc(c["photographer"])}</a>' for c in items)
+    return f'<p class="credits">Photographs by {links}, used under the Unsplash and Pexels licences.</p>'
+
+
+def page_html(slug_: str, title: str, body: str, nav_pages: list[str]) -> str:
+    site_title = esc(CONFIG.get("title", "funagogo"))
+    spines = "".join(
+        f'<a class="spine s-{p}" href="{p}.html"{" aria-current=page" if p == slug_ else ""}>{esc(SPINES.get(p, p))}</a>'
+        for p in nav_pages)
     return f"""<!doctype html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>{full_title}</title>
+<title>{site_title if slug_ == "home" else f"{esc(title)} · {site_title}"}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Courier+Prime:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-section="{current}">
-<header class="top"><div class="wrap">
-  <a class="brand" href="index.html"{" aria-current=page" if current == "home" else ""}>{site_title}</a>
-  <nav class="menu">{nav}</nav>
-</div></header>
+<body data-theme="{slug_}">
+<header class="shelf">
+  <div class="wall"><div class="wrap">
+    <a class="sign" href="index.html"{" aria-current=page" if slug_ == "home" else ""}>{site_title}</a>
+    <nav class="spines" aria-label="Pages">{spines}</nav>
+  </div></div>
+  <div class="plank" aria-hidden="true"></div>
+</header>
 <main class="wrap">
 {body}
+{credits_html()}
 </main>
 <script src="filter.js"></script>
 </body>
@@ -279,71 +429,105 @@ def page(title: str, body: str, current: str, sections: list[dict]) -> str:
 """
 
 
-def foryou_block(events: list[dict], limit: int | None = None) -> str:
-    """Events by artists you listen to: the strongest matches first, then by date."""
-    picks = sorted((e for e in events if e.get("fan")),
-                   key=lambda e: (e["fan"]["tier"] != "top", e["start"]))[:limit]
-    if not picks:
-        return ""
-    return (f'<section class="foryou"><h2>For you</h2>'
-            f'<p class="sub">By artists you listen to: your most-played first, then by date.</p>'
-            f'<div class="group"><ul class="evlist">{"".join(event_item(e) for e in picks)}</ul></div></section>')
+def section_body(slug_: str, title: str, intro: str, items: list[dict], status: str, by_month=True) -> str:
+    content = item_list(items, by_month) if items else f'<p class="empty">{EMPTY.get(slug_, "Nothing yet.")}</p>'
+    return f"""
+<div class="intro"><h1>{esc(title)}</h1><p>{esc(intro)}</p></div>
+{chips(items)}
+<section class="picks">{content}<p class="empty filtered" hidden>Nothing matches this filter.</p></section>
+{status}"""
 
 
-def section_page(sec: dict, sections: list[dict], fans: Fans) -> str:
-    blocks = [events_block(sec), places_block(sec)]
-    if sec["places_first"]:
-        blocks.reverse()
-        if not sec["events"]:
-            blocks = [blocks[0]] if sec["places"] else blocks
-    body = f"""
-<div class="intro"><h1>{esc(sec['title'])}</h1><p>{esc(sec['intro'])}</p></div>
-{filter_bar(sec)}
-{foryou_block(sec['events'])}
-{''.join(blocks)}
-{status_block(sec, fans)}"""
-    return page(sec["title"], body, sec["slug"], sections)
-
-
-def home_page(sections: list[dict]) -> str:
-    cards = []
-    for s in sections:
-        n_ev, n_new = len(s["events"]), sum(e["new"] for e in s["events"])
-        stats = [f"{n_ev} coming up" if n_ev else "", f"{n_new} new" if n_new else "",
-                 (f'{len(s["places"])} place' + ("s" if len(s["places"]) != 1 else "")) if s["places"] else "no places yet"]
-        cards.append(f"""
-  <a class="card" href="{s['slug']}.html" data-section="{s['slug']}">
-    <h2>{esc(s['title'])}</h2><p>{esc(s['intro'])}</p>
-    <p class="stats">{esc(' · '.join(x for x in stats if x))}</p>
+def home_body(pages: dict[str, dict], picks: dict[str, list]) -> str:
+    great = sorted(picks.get("greatness", []), key=lambda i: i["start"])[:6]
+    crates = []
+    for p in CONFIG["sections"]:
+        its = picks.get(p, [])
+        top = sorted(its, key=lambda i: -i["score"])[:3]
+        lines = "".join(f'<li>{esc(i["title"][:48])}</li>' for i in top)
+        n = len(its)
+        crates.append(f"""
+  <a class="crate s-{p}" href="{p}.html" style="--thumb: url('photos/thumb-{p}.jpg')">
+    <span class="sleeve" aria-hidden="true"></span>
+    <h2>{esc(pages[p]["title"])}</h2>
+    <p class="count">{n} {"pick" if n == 1 else "picks"}</p>
+    <ul>{lines}</ul>
   </a>""")
-    soon = sorted((e for s in sections for e in s["events"]
-                   if date.fromisoformat(e["start"][:10]) <= TODAY + timedelta(days=7)), key=lambda e: e["start"])
-    week = (f'<section class="events"><h2>This week</h2><div class="group"><ul class="evlist">'
-            f'{"".join(event_item(e) for e in soon[:15])}</ul></div></section>') if soon else ""
-    body = f"""
-<div class="intro"><h1>{esc(CONFIG.get('title', 'Hobbies'))}</h1><p>{esc(CONFIG.get('tagline', ''))}</p></div>
-<div class="cards">{''.join(cards)}</div>
-{foryou_block([e for s in sections for e in s["events"]], limit=12)}
-{week}"""
-    return page("Home", body, "home", sections)
+    great_html = (f'<section class="picks"><h2 class="shelf-title">Guaranteed greatness</h2>'
+                  f'{item_list(great, by_month=False)}</section>') if great else ""
+    return f"""
+<div class="intro home"><h1>{esc(CONFIG.get("title", "funagogo"))}</h1><p>{esc(CONFIG.get("tagline", ""))}</p></div>
+{great_html}
+<h2 class="shelf-title">The shelves</h2>
+<div class="crates">{''.join(crates)}</div>"""
 
+
+# ---------------------------------------------------------------- main
 
 def main() -> None:
-    fans = Fans()
-    sections = [load(s, fans) for s in CONFIG["sections"]]
+    t = taste.load()
+    fans = Fans(t.get("artists", []))
+    composers = Composers(t.get("composers", []))
+    enrich_file = ROOT / "data" / "enrich.json"
+    enrich = json.loads(enrich_file.read_text()) if enrich_file.exists() else {}
+    spotify_file = ROOT / "data" / "spotify.json"
+    spotify = json.loads(spotify_file.read_text()) if spotify_file.exists() else None
+    taste_info = {"spotify": (f'{len(spotify["artists"])} artists, updated '
+                              f'{datetime.fromisoformat(spotify["fetched_at"]):%-d %b}') if spotify else ""}
+
+    pages: dict[str, dict] = {}
+    picks: dict[str, list] = {}
+    for p in CONFIG["sections"]:
+        if p in DERIVED:
+            pages[p] = {"slug": p, "title": DERIVED[p][0], "intro": DERIVED[p][1]}
+            continue
+        pages[p] = load_page(p)
+        picks[p] = pick_movies(pages[p], enrich) if p == "movies" else pick(pages[p], fans, composers, enrich)
+
+    # the same night listed twice (the club's own page and a gig guide): keep the club's
+    for p in ("jazz", "nightout", "gigs"):
+        kept: dict[tuple, dict] = {}
+        for i in picks.get(p, []):
+            fan = next((s["text"] for s in i["stickers"] if s["kind"] in ("top", "listen", "similar")), None)
+            key = (fan, i["start"][:10]) if fan else (slug(i["title"]), i["start"][:16])
+            if key not in kept or (kept[key].get("listing") and not i.get("listing")):
+                kept[key] = i
+        picks[p] = list(kept.values())
+
+    # "Other gigs" = gigs not already on a music page
+    seen = {(slug(i["title"]), i["start"][:10]) for p in ("classical", "jazz", "nightout") for i in picks.get(p, [])}
+    picks["gigs"] = [i for i in picks.get("gigs", []) if (slug(i["title"]), i["start"][:10]) not in seen]
+    everything = [i for p, its in picks.items() for i in its]
+    picks["greatness"] = sorted((i for i in everything if i.get("great")), key=lambda i: i["start"])
+    picks["new"] = sorted((i for i in everything if i.get("new")), key=lambda i: i["start"])
+    for p in picks:
+        if p not in ("greatness", "new", "movies"):
+            picks[p].sort(key=lambda i: i["start"])
+    picks["movies"].sort(key=lambda i: (-i["score"], i["start"]))
+
     if SITE.exists():
         shutil.rmtree(SITE)
     (SITE / "data").mkdir(parents=True)
     for f in (ROOT / "static").iterdir():
-        shutil.copy(f, SITE / f.name)
-    (SITE / "index.html").write_text(home_page(sections))
-    for sec in sections:
-        (SITE / f"{sec['slug']}.html").write_text(section_page(sec, sections, fans))
-        # published so tomorrow's scan (on GitHub) knows what was already seen
-        (SITE / "data" / f"{sec['slug']}.json").write_text(json.dumps(sec["raw"], ensure_ascii=False))
+        if f.is_dir():
+            shutil.copytree(f, SITE / f.name)
+        else:
+            shutil.copy(f, SITE / f.name)
+    nav = CONFIG["sections"]
+    (SITE / "index.html").write_text(page_html("home", "Home", home_body(pages, picks), nav))
+    for p in nav:
+        pg = pages[p]
+        status = status_block(pg, len(picks[p]), taste_info) if p not in DERIVED else ""
+        body = section_body(p, pg["title"], pg["intro"], picks[p], status, by_month=p not in ("movies",))
+        (SITE / f"{p}.html").write_text(page_html(p, pg["title"], body, nav))
+        if pg.get("raw"):          # published so tomorrow's scan knows what was already seen
+            (SITE / "data" / f"{p}.json").write_text(json.dumps(pg["raw"], ensure_ascii=False))
+    ratings_cache = ROOT / "data" / "film_ratings.json"        # reused by tomorrow's run on GitHub
+    if ratings_cache.exists():
+        shutil.copy(ratings_cache, SITE / "data" / "film_ratings.json")
     (SITE / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
-    total = sum(len(s["events"]) for s in sections)
-    print(f"Built {len(sections) + 1} pages, {total} upcoming events -> {SITE / 'index.html'}")
+    summary = ", ".join(f"{p} {len(picks[p])}" for p in nav)
+    print(f"Built {len(nav) + 1} pages ({summary}) -> {SITE / 'index.html'}")
 
 
 if __name__ == "__main__":
