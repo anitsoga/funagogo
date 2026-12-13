@@ -21,5 +21,8 @@ title = "Music"
 intro = "Gigs coming up in London: jazz, Arab music, house."
 
 [follow]
-# Artists you like. Any gig whose title or line-up mentions one gets a star.
+# Gigs by artists you listen to on Spotify are picked out automatically ("For you").
+# Add artists here that aren't on your Spotify but you want treated the same way:
 artists = []
+# Artist names that cause wrong matches (e.g. a band called "Sunday"):
+ignore = []

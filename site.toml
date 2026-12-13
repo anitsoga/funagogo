@@ -9,7 +9,7 @@ sections = ["music", "hobbies", "spots"]
 
 # Your own domain once it is bought, e.g. "example.com" (no https://).
 # Leave empty until then.
-domain = ""
+domain = "funagogo.com"
 
 new_days     = 7     # how long something counts as "new"
 horizon_days = 365   # ignore events further ahead than this

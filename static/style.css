@@ -92,7 +92,11 @@ h2 { font: 600 1.35rem/1.2 Georgia, "Iowan Old Style", serif; margin: 36px 0 12p
 .labels:empty { display: none; }
 .tag, .badge { font-size: .78rem; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); }
 .badge.new { background: color-mix(in srgb, var(--new) 15%, transparent); color: var(--new); font-weight: 600; }
-.badge.star { background: color-mix(in srgb, var(--star) 15%, transparent); color: var(--star); font-weight: 600; }
+.badge.fan { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+.badge.fan.top { background: color-mix(in srgb, var(--star) 18%, transparent); color: var(--star); }
+.why { font-size: .78rem; color: var(--muted); }
+.sub { color: var(--muted); margin: -4px 0 12px; font-size: .95rem; }
+.foryou .ev { border-color: color-mix(in srgb, var(--star) 40%, var(--line)); }
 
 /* places */
 .place { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }

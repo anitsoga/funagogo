@@ -20,11 +20,20 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      spotify: ${{ steps.spotify.outputs.spotify }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - name: Get the artists you listen to on Spotify
+        id: spotify
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
+        run: python scanner/spotify.py
       - name: Check every place for events
         run: python scanner/scan.py
       - name: Build the pages
@@ -43,3 +52,13 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # The site is still published without Spotify; this marks the run red so GitHub emails you.
+  spotify-login:
+    needs: [build, deploy]
+    if: needs.build.outputs.spotify == 'failed'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Spotify needs reconnecting (logins expire after 6 months). On your Mac run: cd ~/Dropbox/Hobbies_Website && python3 scanner/spotify_login.py, then update the three SPOTIFY_ secrets it prints."
+          exit 1

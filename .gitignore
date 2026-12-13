@@ -3,3 +3,4 @@ data/
 site/
 __pycache__/
 .DS_Store
+.spotify.json

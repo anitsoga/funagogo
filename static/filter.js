@@ -9,7 +9,7 @@
 
   function matches(el, f) {
     if (f === "all") return true;
-    if (f === "follow") return el.dataset.follow === "1";
+    if (f === "fan") return !!el.dataset.fan;
     if (f === "new") return el.dataset.new === "1";
     return (" " + el.dataset.tags + " ").includes(" " + f + " ");
   }

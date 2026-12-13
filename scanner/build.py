@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import tomllib
+import unicodedata
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -30,16 +31,64 @@ def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
 
+def norm(s: str) -> str:
+    s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", s.replace("&", " and ").replace("’", "'")).strip()
+
+
+# Artist names too generic to match safely; add your own under [follow] ignore = [...]
+ALWAYS_IGNORE = {"various artists", "london", "jazz", "house", "live", "dj", "intro", "unknown artist"}
+
+
+class Fans:
+    """Artists you listen to (Spotify, plus any [follow] artists lists) and finding them in event text."""
+
+    def __init__(self):
+        spotify_file = ROOT / "data" / "spotify.json"
+        self.spotify = json.loads(spotify_file.read_text()) if spotify_file.exists() else None
+        artists = {a["name"]: dict(a) for a in (self.spotify or {}).get("artists", [])}
+        ignore = set(ALWAYS_IGNORE)
+        for section in CONFIG["sections"]:
+            follow = tomllib.loads((ROOT / "sources" / f"{section}.toml").read_text()).get("follow", {})
+            ignore |= {norm(x).lower() for x in follow.get("ignore", [])}
+            for name in follow.get("artists", []):
+                a = artists.setdefault(name, {"name": name, "score": 0.0})
+                a["score"] += 5.0
+                a["why"] = "on your list"
+        self.phrases = []      # multi-word names: matched anywhere in the text
+        self.words = {}        # one-word names: must be a whole billed act, see match()
+        for a in artists.values():
+            n = norm(a["name"]).lower()
+            if len(n) < 2 or n in ignore:
+                continue
+            if " " in n:
+                self.phrases.append((a, re.compile(rf"(?<!\w){re.escape(n)}(?!\w)")))
+            elif a["score"] > self.words.get(n, {"score": -1})["score"]:
+                self.words[n] = a
+
+    # Where one act ends and the next begins in a billing like "Bonobo (DJ set) + Kokoroko with guests"
+    SPLIT = re.compile(r"\s*(?:[:\-–—+,/|()\[\]•·!]|\band\b|\bwith\b|\bfeat\.?|\bft\.?|\bb2b\b|\bx\b|\bvs\.?"
+                       r"|\bpresents?\b|\blive\b|\bdj set\b|\bplays\b|\bsupport\b|\bguests?\b)\s*", re.I)
+
+    def match(self, texts: list[str]) -> dict | None:
+        texts = [norm(t).lower() for t in texts if t]
+        found = [a for a, pattern in self.phrases if any(pattern.search(t) for t in texts)]
+        acts = {s.strip() for t in texts for s in self.SPLIT.split(t)}
+        found += [self.words[s] for s in acts if s in self.words]
+        if not found:
+            return None
+        a = max(found, key=lambda a: a["score"])              # strongest artist wins
+        return {"name": a["name"], "why": a.get("why", ""), "tier": "top" if a["score"] >= 2.0 else "listen"}
+
+
 # ---------------------------------------------------------------- data
 
-def load(section: str) -> dict:
+def load(section: str, fans: Fans) -> dict:
     cfg = tomllib.loads((ROOT / "sources" / f"{section}.toml").read_text())
     data_file = ROOT / "data" / f"{section}.json"
     data = json.loads(data_file.read_text()) if data_file.exists() else {}
     scanned = data.get("sources", {})
     places = cfg.get("place", [])
-    artists = cfg.get("follow", {}).get("artists", [])
-    patterns = [(a, re.compile(rf"(?<!\w){re.escape(a.lower())}(?!\w)")) for a in artists if a.strip()]
 
     events: dict[tuple, dict] = {}
     statuses = []
@@ -62,7 +111,6 @@ def load(section: str) -> dict:
                     events[key]["tags"] = sorted(set(events[key]["tags"]) | set(place["tags"]))
                     continue
                 place["count"] += 1
-                haystack = " ".join([ev["title"], *ev.get("performers", [])]).lower()
                 seen = ev.get("first_seen")
                 events[key] = {
                     **ev,
@@ -70,7 +118,7 @@ def load(section: str) -> dict:
                     "area": place.get("area", ""),
                     "listing": bool(place.get("listing")),
                     "tags": list(place["tags"]),
-                    "follow": next((a for a, p in patterns if p.search(haystack)), ""),
+                    "fan": fans.match([ev["title"], *ev.get("performers", [])]),
                     "new": bool(seen) and datetime.fromisoformat(seen) >= NOW - timedelta(days=NEW_DAYS),
                 }
     return {
@@ -78,7 +126,6 @@ def load(section: str) -> dict:
         "title": cfg.get("section", {}).get("title", section.title()),
         "intro": cfg.get("section", {}).get("intro", ""),
         "places_first": cfg.get("section", {}).get("places_first", False),
-        "has_follow": bool(patterns),
         "places": places,
         "events": sorted(events.values(), key=lambda e: e["start"]),
         "statuses": statuses,
@@ -95,8 +142,11 @@ def fmt_time(ev: dict) -> str:
 
 def badges(ev: dict) -> str:
     out = []
-    if ev.get("follow"):
-        out.append(f'<span class="badge star">★ {esc(ev["follow"])}</span>')
+    if ev.get("fan"):
+        fan = ev["fan"]
+        out.append(f'<span class="badge fan {fan["tier"]}">♫ {esc(fan["name"])}</span>')
+        if fan["why"]:
+            out.append(f'<span class="why">{esc(fan["why"])}</span>')
     if ev.get("new"):
         out.append('<span class="badge new">New</span>')
     out += [f'<span class="tag">{esc(t)}</span>' for t in ev["tags"]]
@@ -114,7 +164,7 @@ def event_item(ev: dict) -> str:
     title = esc(ev["title"])
     title = f'<a href="{esc(ev["url"])}" rel="noopener">{title}</a>' if ev.get("url") else title
     return f"""
-      <li class="ev" data-tags="{' '.join(slug(t) for t in ev['tags'])}" data-follow="{int(bool(ev.get('follow')))}" data-new="{int(ev.get('new', False))}">
+      <li class="ev" data-tags="{' '.join(slug(t) for t in ev['tags'])}" data-fan="{ev['fan']['tier'] if ev.get('fan') else ''}" data-new="{int(ev.get('new', False))}">
         <time class="when" datetime="{esc(ev['start'])}"><span class="dow">{d:%a}</span><span class="day">{d.day}</span><span class="mon">{d:%b}</span></time>
         <div class="what">
           <h3>{title}</h3>
@@ -168,8 +218,8 @@ def places_block(sec: dict) -> str:
 def filter_bar(sec: dict) -> str:
     counts = Counter(t for e in sec["events"] for t in e["tags"]) + Counter(t for p in sec["places"] for t in p["tags"])
     chips = ['<button class="chip" data-filter="all" aria-pressed="true">All</button>']
-    if sec["has_follow"] and any(e["follow"] for e in sec["events"]):
-        chips.append('<button class="chip" data-filter="follow" aria-pressed="false">★ Artists I follow</button>')
+    if any(e["fan"] for e in sec["events"]):
+        chips.append('<button class="chip" data-filter="fan" aria-pressed="false">♫ Artists you listen to</button>')
     if any(e["new"] for e in sec["events"]):
         chips.append('<button class="chip" data-filter="new" aria-pressed="false">New this week</button>')
     chips += [f'<button class="chip" data-filter="{slug(t)}" aria-pressed="false">{esc(t)}</button>'
@@ -177,15 +227,22 @@ def filter_bar(sec: dict) -> str:
     return f'<nav class="filters" aria-label="Filter">{"".join(chips)}</nav>' if len(chips) > 1 else ""
 
 
-def status_block(sec: dict) -> str:
-    if not sec["statuses"]:
-        return ""
+def status_block(sec: dict, fans: Fans) -> str:
     label = {"ok": "✓", "empty": "no events found", "error": "couldn't load, showing last results", "pending": "not checked yet"}
     rows = "".join(
         f'<tr class="st-{esc(s["status"])}"><td><a href="{esc(s["url"])}" rel="noopener">{esc(s["place"])}</a></td>'
         f'<td>{len(s.get("events", []))}</td><td>{esc(label.get(s["status"], s["status"]))}'
         f'{" <small>" + esc(s["message"]) + "</small>" if s.get("message") and s["status"] == "error" else ""}</td></tr>'
         for s in sec["statuses"])
+    if sec["slug"] == "music":
+        if fans.spotify:
+            got = datetime.fromisoformat(fans.spotify["fetched_at"])
+            rows += (f'<tr class="st-ok"><td>Spotify</td><td></td><td>✓ {len(fans.spotify["artists"])} artists, '
+                     f'updated {got:%-d %b}</td></tr>')
+        else:
+            rows += '<tr class="st-empty"><td>Spotify</td><td></td><td>not connected</td></tr>'
+    if not rows:
+        return ""
     problems = sum(s["status"] != "ok" for s in sec["statuses"])
     summary = f'{len(sec["statuses"])} pages checked' + (f', {problems} need a look' if problems else "")
     when = f' · last check {datetime.fromisoformat(sec["scanned_at"]):%-d %b, %H:%M}' if sec["scanned_at"] else ""
@@ -222,7 +279,18 @@ def page(title: str, body: str, current: str, sections: list[dict]) -> str:
 """
 
 
-def section_page(sec: dict, sections: list[dict]) -> str:
+def foryou_block(events: list[dict], limit: int | None = None) -> str:
+    """Events by artists you listen to: the strongest matches first, then by date."""
+    picks = sorted((e for e in events if e.get("fan")),
+                   key=lambda e: (e["fan"]["tier"] != "top", e["start"]))[:limit]
+    if not picks:
+        return ""
+    return (f'<section class="foryou"><h2>For you</h2>'
+            f'<p class="sub">By artists you listen to: your most-played first, then by date.</p>'
+            f'<div class="group"><ul class="evlist">{"".join(event_item(e) for e in picks)}</ul></div></section>')
+
+
+def section_page(sec: dict, sections: list[dict], fans: Fans) -> str:
     blocks = [events_block(sec), places_block(sec)]
     if sec["places_first"]:
         blocks.reverse()
@@ -231,8 +299,9 @@ def section_page(sec: dict, sections: list[dict]) -> str:
     body = f"""
 <div class="intro"><h1>{esc(sec['title'])}</h1><p>{esc(sec['intro'])}</p></div>
 {filter_bar(sec)}
+{foryou_block(sec['events'])}
 {''.join(blocks)}
-{status_block(sec)}"""
+{status_block(sec, fans)}"""
     return page(sec["title"], body, sec["slug"], sections)
 
 
@@ -254,12 +323,14 @@ def home_page(sections: list[dict]) -> str:
     body = f"""
 <div class="intro"><h1>{esc(CONFIG.get('title', 'Hobbies'))}</h1><p>{esc(CONFIG.get('tagline', ''))}</p></div>
 <div class="cards">{''.join(cards)}</div>
+{foryou_block([e for s in sections for e in s["events"]], limit=12)}
 {week}"""
     return page("Home", body, "home", sections)
 
 
 def main() -> None:
-    sections = [load(s) for s in CONFIG["sections"]]
+    fans = Fans()
+    sections = [load(s, fans) for s in CONFIG["sections"]]
     if SITE.exists():
         shutil.rmtree(SITE)
     (SITE / "data").mkdir(parents=True)
@@ -267,7 +338,7 @@ def main() -> None:
         shutil.copy(f, SITE / f.name)
     (SITE / "index.html").write_text(home_page(sections))
     for sec in sections:
-        (SITE / f"{sec['slug']}.html").write_text(section_page(sec, sections))
+        (SITE / f"{sec['slug']}.html").write_text(section_page(sec, sections, fans))
         # published so tomorrow's scan (on GitHub) knows what was already seen
         (SITE / "data" / f"{sec['slug']}.json").write_text(json.dumps(sec["raw"], ensure_ascii=False))
     (SITE / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
