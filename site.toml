@@ -15,4 +15,5 @@ domain = "funagogo.com"
 new_days     = 7     # how long something counts as "new"
 horizon_days = 365   # ignore events further ahead than this
 
-film_rating_bar = 4.0  # mainstream films need at least this review score (out of 5)
+film_rating_bar = 4.0
+film_rating_floor = 3.5  # at the favourite cinemas, hide films reviewed below this  # mainstream films need at least this review score (out of 5)

@@ -42,6 +42,7 @@ DERIVED = {
 MUSIC = ("classical", "jazz", "nightout", "gigs")
 ALWAYS_IGNORE = {"various artists", "london", "jazz", "house", "live", "dj", "intro", "unknown artist"}
 MOVIE_BAR = float(CONFIG.get("film_rating_bar", 4.0))      # mainstream films need this /5
+MOVIE_FLOOR = float(CONFIG.get("film_rating_floor", 3.5))  # even at your cinemas, skip films rated below this
 
 
 def slug(s: str) -> str:
@@ -228,6 +229,8 @@ def pick_movies(page: dict, enrich: dict) -> list[dict]:
             f["rating"], f["rating_source"], f["rating_url"] = r[0], r[1], r[2] if len(r) > 2 else ""
         rating = f.get("rating")
         if not f["repertory"] and (rating or 0) < MOVIE_BAR:
+            continue
+        if rating is not None and rating < MOVIE_FLOOR:
             continue
         f["screenings"].sort(key=lambda s: s["start"])
         f["start"] = f["screenings"][0]["start"]
