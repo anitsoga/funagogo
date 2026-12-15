@@ -1,9 +1,9 @@
 """Shared helpers for theatre readers (Almeida, Hampstead Theatre).
 
-The Theatre page has no musicals and nothing violent. Theatres publish content warnings, so
-those decide: a production is left out when its warnings list violence, weapons, blood and
-the like as something *shown*. Mentions ("references to war, suicide and domestic violence")
-are fine.
+The Theatre page has no musicals and no shouty plays. Blood and violence are fine. A play
+counts as shouty when its own description or content warnings use words like "raging",
+"ferocious", "screaming" or "explosive". It's a word list, so titles it misses can be hidden
+by name with `skip` in sources/theatre.toml.
 """
 from __future__ import annotations
 
@@ -15,11 +15,6 @@ MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 
 MUSICAL = re.compile(r"(?i)\bmusical\b|music and lyrics|book and lyrics|\bmusic by\b")
-VIOLENT = re.compile(r"(?i)violen|\bguns?\b|gunshots?|gunfire|firearms?|weapons?|\bfight|\bblood|\bgore\b|gory|"
-                     r"injur|tortur|stabb|shooting|massacre|murder|kill|mutilat|cruelty|assault|beating")
-# a warning clause that only *mentions* something: "references to war, death and violence"
-REFERENCE = re.compile(r"(?i)\b(?:references?|reference|mentions?|discussions?|allusions?) (?:to|of)\b[^.;:|]*?"
-                       r"(?=,? as well as\b|;|\.|\||\bdepict|$)")
 
 
 def page_text(page: str) -> str:
@@ -34,10 +29,13 @@ def meta(page: str, name: str) -> str:
     return html.unescape(m.group(1)).strip() if m else ""
 
 
-def violence_in(warnings: str) -> str | None:
-    """The first violent thing a content warning says is shown on stage, or None."""
-    shown = REFERENCE.sub(" ", warnings or "")
-    m = VIOLENT.search(shown)
+SHOUTY = re.compile(r"(?i)\bshout|scream|\byell|raised voices|\braging\b|\brage\b|ferocious|ferocity|furious|"
+                    r"explosive|incendiary|in-your-face|confrontational|riotous|full-throttle|blistering")
+
+
+def shouty_in(text: str) -> str | None:
+    """The first 'shouty' word in a play's description or warnings, or None."""
+    m = SHOUTY.search(text or "")
     return m.group(0) if m else None
 
 

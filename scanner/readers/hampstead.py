@@ -1,5 +1,5 @@
 """Hampstead Theatre (hampsteadtheatre.com): every production with dates, minus musicals
-and anything whose content warnings show violence.
+and shouty plays (see _theatre.py).
 
 The what's-on page links to one page per production. Each has its dates in the booking
 dialog ("Close dialog | Title | 26 Mar – 1 May 2027"), writer and director in the header,
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import time
 
-from ._theatre import MUSICAL, date_range, description, meta, page_text, reviews, violence_in
+from ._theatre import MUSICAL, date_range, description, meta, page_text, reviews, shouty_in
 
 
 def read(url, fetch):
@@ -39,7 +39,8 @@ def read(url, fetch):
         about = meta(page, "og:description") or description(text)
         if MUSICAL.search(" ".join([title, about])):
             continue
-        if violence_in(warn.group(1) if warn else ""):
+        blurb = text[max(text.find(about), 0):][:1500] if about else ""
+        if shouty_in(" ".join([warn.group(1) if warn else "", blurb])):
             continue
         rating, source = reviews(text)
         out.append({

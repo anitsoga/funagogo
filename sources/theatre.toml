@@ -1,5 +1,5 @@
 # THEATRE: plays worth not missing. Curated: great reviews and/or famous actors;
-# no musicals, nothing violent. Each [[event]] is one production:
+# no musicals, nothing shouty. Each [[event]] is one production:
 #
 #   [[event]]
 #   title   = "Play title"
@@ -17,9 +17,11 @@
 [section]
 title = "Theatre"
 intro = "Some good drama without the consequences."
+# Titles to hide, e.g. a shouty play the word check missed: skip = ["Play title"]
+skip = []
 
 # Theatres whose whole programme is worth a look: every production with dates, minus musicals
-# and anything whose own content warnings show violence (see scanner/readers/_theatre.py).
+# and shouty plays (see scanner/readers/_theatre.py).
 [[place]]
 name   = "Almeida Theatre"
 scan   = "https://almeida.co.uk/whats-on/"

@@ -199,6 +199,7 @@ def load_page(page: str) -> dict:
             "first_seen": f"{ev['added']}T00:00" if ev.get("added") else None, "curated": True}
     section = cfg.get("section", {})
     return {"slug": page, "title": section.get("title", page.title()), "intro": section.get("intro", ""),
+            "skip": {slug(t) for t in section.get("skip", [])},
             "events": list(events.values()), "statuses": statuses, "scanned_at": data.get("scanned_at", ""),
             "raw": data}
 
@@ -281,7 +282,7 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
                     score, keys = 1.0, ["big"]
                     st = [sticker("★ Big name", "big")]
         elif page["slug"] == "theatre":
-            if "musical" in [t.lower() for t in ev.get("tags", [])]:
+            if "musical" in [t.lower() for t in ev.get("tags", [])] or slug(ev["title"]) in page.get("skip", ()):
                 continue
             r = ev.get("rating")
             score = (r or 3.5) + (1 if ev.get("must_see") else 0)

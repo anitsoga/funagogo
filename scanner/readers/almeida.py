@@ -1,5 +1,5 @@
 """Almeida Theatre (almeida.co.uk): every production with dates, minus musicals and
-anything whose content warnings show violence.
+shouty plays (see _theatre.py).
 
 The what's-on page links to one page per production (title, writer/director, date range,
 reviews). Content warnings for all productions are on one guide page, fetched once.
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import time
 
-from ._theatre import MUSICAL, date_range, description, meta, page_text, reviews, violence_in
+from ._theatre import MUSICAL, date_range, description, meta, page_text, reviews, shouty_in
 
 GUIDE = "https://almeida.co.uk/your-visit/production-content-guide/"
 SKIP = re.compile(r"tour|trilogy|out-there|gift|membership")      # tours, bundles, off-site
@@ -62,7 +62,7 @@ def read(url, fetch):
         about = meta(page, "og:description") or description(page_text(info))
         if MUSICAL.search(" ".join([byline, about, title])):
             continue
-        if violence_in(_warnings(guide, title)):
+        if shouty_in(" ".join([_warnings(guide, title), page_text(info)[:1500]])):
             continue
         rating, source = reviews(text)
         out.append({
