@@ -144,7 +144,8 @@ class Fans:
             return None
         a = max(found, key=lambda a: a["score"])
         tier = "similar" if a.get("source") == "similar" else ("top" if a["score"] >= 2.0 else "listen")
-        return {"name": a["name"], "why": a.get("why", ""), "tier": tier, "score": a["score"]}
+        return {"name": a["name"], "why": a.get("why", ""), "tier": tier, "score": a["score"],
+                "source": a.get("source", "")}
 
 
 LEGENDS = None   # set in main(): the jazz legends list from taste.toml
@@ -208,8 +209,30 @@ def sticker(text: str, kind: str, why: str = "") -> dict:
     return {"text": text, "kind": kind, "why": why}
 
 
+SOURCE_WHY = {"spotify": "in your Spotify", "apple": "in your Apple Music"}
+
+
 def fan_sticker(fan: dict) -> dict:
-    return sticker(f"♫ {fan['name']}", fan["tier"], fan["why"])
+    """'in your Spotify' / 'in your Apple Music' / 'similar to X': no play counts or rankings."""
+    why = fan["why"] if fan.get("source") == "similar" else SOURCE_WHY.get(fan.get("source", ""), "")
+    return sticker(f"♫ {fan['name']}", fan["tier"], why)
+
+
+# Cello works, for the Classical filters: a concerto in the programme, or a sonata (or a
+# cello-and-piano recital, which is what Wigmore Hall bills as "X cello; Y piano")
+CELLO = {
+    "cello-concerto": ("Cello concerto", re.compile(
+        r"(?i)\b(?:violon)?cello concerto|concerto for (?:violin,? (?:and )?)?(?:violon)?cello|"
+        r"double concerto[^.;|]{0,40}cello|concerto pour violoncelle|cellokonzert")),
+    "cello-sonata": ("Cello sonata", re.compile(
+        r"(?i)\b(?:violon)?cello sonatas?|sonatas? for (?:violon)?cello|sonata for piano and cello|"
+        r"arpeggione|sonate pour violoncelle|^[^;|]+ cello; [^;|]+ piano$|^[^;|]+ piano; [^;|]+ cello$")),
+}
+
+
+def cello_works(ev: dict) -> list[str]:
+    texts = [ev["title"].strip(), ev.get("details", "")]
+    return [k for k, (_, rx) in CELLO.items() if any(rx.search(t) for t in texts)]
 
 
 def stars(rating: float) -> str:
@@ -229,9 +252,13 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
             if fan and fan["tier"] == "similar":
                 fan = None
             score = sum(c["score"] for c in comps[:3]) + (fan["score"] if fan else 0)
-            st = [sticker(f"♪ {c['name']}", "composer", c["why"]) for c in comps] + ([fan_sticker(fan)] if fan else [])
-            keys = [slug(c["name"]) for c in comps] + (["fan"] if fan else [])
+            cello = cello_works(ev)
             great = score >= 4
+            if cello and score <= 0:
+                score = 1.0                       # a cello concerto or sonata is enough on its own
+            st = ([sticker(f"♪ {c['name']}", "composer", "in your Spotify" if c["why"] else "") for c in comps]
+                  + [sticker(CELLO[k][0], "cello") for k in cello] + ([fan_sticker(fan)] if fan else []))
+            keys = [slug(c["name"]) for c in comps] + cello + (["fan"] if fan else [])
         elif page["slug"] in ("jazz", "nightout", "gigs"):
             fan = fans.match(names)
             legend = None
@@ -437,9 +464,9 @@ def item_list(items: list[dict], by_month: bool = True) -> str:
 
 
 def chips(items: list[dict]) -> str:
-    labels = {"top": "♫ Your favourites", "listen": "♫ You listen to", "similar": "≈ Similar to yours",
+    labels = {"fan": "♫ Performers you listen to", "top": "♫ Your favourites", "listen": "♫ You listen to", "similar": "≈ Similar to yours",
               "big": "★ Big names", "must": "Must see", "new": "New", "repertory": "Your cinemas",
-              "release": "New releases"}
+              "release": "New releases", **{k: label for k, (label, _) in CELLO.items()}}
     counts = Counter(k for i in items for k in i.get("keys", []) + (["new"] if i.get("new") else []))
     for i in items:                                      # composer chips use the composer's name
         for s in i.get("stickers", []):

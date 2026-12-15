@@ -289,6 +289,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .sticker.listen   { background: #f6d48b; }
 .sticker.similar  { background: transparent; border: 1.5px dashed #9c7a52; box-shadow: none; }
 .sticker.composer { background: #2f5a3a; color: #f5ebd6; }
+.sticker.cello    { background: #6b2d1f; color: #f5ebd6; }
 .sticker.big      { background: #1f3d78; color: #fff; }
 .sticker.rating   { background: #2a1f17; color: #f2c14e; }
 .sticker.must     { background: #c0392b; color: #fff; }
