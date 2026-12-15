@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import time
 
-from ._theatre import MUSICAL, date_range, description, meta, page_text, reviews, shouty_in
+from ._theatre import MUSICAL, SOLD_OUT, date_range, description, meta, page_text, reviews, sale_date, shouty_in
 
 
 def read(url, fetch):
@@ -43,8 +43,14 @@ def read(url, fetch):
         if shouty_in(" ".join([warn.group(1) if warn else "", blurb])):
             continue
         rating, source = reviews(text)
+        general = sale_date(next(iter(re.findall(r"General on-sale:? \|? ?([^|]+)", text)), ""))
+        priority = sorted(filter(None, (sale_date(x) for x in re.findall(r"Priority on-sale:? \|? ?([^|]+)", text))))
+        booking = {"status": "sold_out" if SOLD_OUT.search(text) else "booking",
+                   **({"general": general} if general else {}),
+                   **({"priority": priority[0]} if priority else {})}
         out.append({
             "title": title, "start": when[0], "end": when[1], "url": link, "venue": "Hampstead Theatre",
+            "booking": booking,
             "details": " ".join(x for x in (byline, about) if x),
             **({"rating": rating, "rating_source": source} if rating else {}),
         })

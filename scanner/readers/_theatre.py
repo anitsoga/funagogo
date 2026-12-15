@@ -62,6 +62,36 @@ def date_range(text: str, today: date | None = None) -> tuple[str, str] | None:
         return None
 
 
+def month_range(text: str) -> tuple[str, str, str] | None:
+    """Announced but not dated: 'Jun - Jul 2027', 'Dec 2027 - Jan 2028', 'Sep 2027'
+    -> ('2027-06-01', '2027-07-31', 'Jun – Jul 2027')."""
+    m = re.search(r"\b([A-Za-z]{3})[a-z]*(?: (\d{4}))?(?:\s*[–—-]\s*([A-Za-z]{3})[a-z]*)? (\d{4})\b", text)
+    if not m:
+        return None
+    m1, y1, m2, y2 = m.groups()
+    mo1, mo2 = MONTHS.get(m1.lower()), MONTHS.get((m2 or m1).lower())
+    if not (mo1 and mo2):
+        return None
+    end_y = int(y2)
+    start_y = int(y1) if y1 else (end_y - 1 if mo1 > mo2 else end_y)
+    last = (date(end_y + (mo2 == 12), mo2 % 12 + 1, 1) - date.resolution)
+    label = f"{date(start_y, mo1, 1):%b}" + (f" {start_y}" if start_y != end_y else "") + \
+            (f" – {last:%b}" if (start_y, mo1) != (end_y, mo2) else "") + f" {end_y}"
+    return date(start_y, mo1, 1).isoformat(), last.isoformat(), label
+
+
+def sale_date(text: str) -> str:
+    """'Thu 19 NOV 2026 10:30' -> '2026-11-19T10:30'."""
+    m = re.search(r"(\d{1,2}) ([A-Za-z]{3})[A-Za-z]* (\d{4})(?:,? (\d{1,2}):(\d{2}))?", text)
+    if not m or not MONTHS.get(m.group(2).lower()):
+        return ""
+    d = date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1))).isoformat()
+    return f"{d}T{int(m.group(4)):02d}:{m.group(5)}" if m.group(4) else d
+
+
+SOLD_OUT = re.compile(r"(?i)(?:production|run|show) is (?:now )?sold out|\bnow sold out\b")
+
+
 BOILERPLATE = re.compile(r"(?i)friend|cookie|newsletter|content warnings|access seats|priority|box office|"
                          r"sign up|basket|membership|book tickets")
 

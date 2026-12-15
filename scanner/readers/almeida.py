@@ -3,14 +3,17 @@ shouty plays (see _theatre.py).
 
 The what's-on page links to one page per production (title, writer/director, date range,
 reviews). Content warnings for all productions are on one guide page, fetched once.
-Productions without exact dates yet ("Jun - Jul 2027") appear once dates are announced.
+Productions announced by month only ("Jun - Jul 2027") are kept as "announced", with the
+theatre's note on when tickets go on sale ("Tickets on sale Spring 2027"), so they can be
+booked the moment they open.
 """
 from __future__ import annotations
 
 import re
 import time
 
-from ._theatre import MUSICAL, date_range, description, meta, page_text, reviews, shouty_in
+from ._theatre import (MUSICAL, SOLD_OUT, date_range, description, meta, month_range, page_text, reviews,
+                       shouty_in)
 
 GUIDE = "https://almeida.co.uk/your-visit/production-content-guide/"
 SKIP = re.compile(r"tour|trilogy|out-there|gift|membership")      # tours, bundles, off-site
@@ -53,8 +56,11 @@ def read(url, fetch):
             continue
         title = page_text(title.group(1))
         when = date_range(dates.group(1))
-        if not when:
-            continue                                  # dates not announced yet
+        announced = None if when else month_range(dates.group(1))
+        if not when and not announced:
+            continue                                  # "Early 2028": too vague to list yet
+        if announced:
+            when = announced[:2]
         byline = re.search(r'class="c-masthead__subtitle">([^<]+)<', page)
         byline = page_text(byline.group(1)) if byline else ""
         text = page_text(page)
@@ -65,8 +71,15 @@ def read(url, fetch):
         if shouty_in(" ".join([_warnings(guide, title), page_text(info)[:1500]])):
             continue
         rating, source = reviews(text)
+        note = re.search(r"Tickets on sale [^|]{3,40}", text)
+        booking = {"status": "sold_out" if SOLD_OUT.search(text) else
+                             "announced" if announced else
+                             "booking" if "c-btn--book" in page else "announced",
+                   **({"dates": announced[2]} if announced else {}),
+                   **({"note": note.group(0).strip()} if note else {})}
         out.append({
             "title": title, "start": when[0], "end": when[1], "url": link, "venue": "Almeida Theatre",
+            "booking": booking,
             "details": " ".join(x for x in (byline + "." if byline else "", about) if x),
             **({"rating": rating, "rating_source": source} if rating else {}),
         })

@@ -231,6 +231,35 @@ CELLO = {
 }
 
 
+def booking_of(ev: dict) -> dict:
+    """Ticket status for a play: from the theatre's page, or from sources/theatre.toml
+    (sold_out = true, on_sale = "2027-01-20T10:00")."""
+    b = dict(ev.get("booking") or {})
+    if ev.get("sold_out"):
+        b["status"] = "sold_out"
+    if ev.get("on_sale"):
+        b["general"] = str(ev["on_sale"])
+    return b
+
+
+def booking_sticker(b: dict) -> tuple[dict | None, list[str]]:
+    """'Sold out', 'On sale Thu 19 Nov, 10:30', 'Tickets on sale Spring 2027' or 'Booking now'."""
+    now = datetime.now(TZ).strftime("%Y-%m-%dT%H:%M")
+    if b.get("status") == "sold_out":
+        return sticker("Sold out · try returns", "soldout"), ["soldout"]
+    general, priority = b.get("general", ""), b.get("priority", "")
+    if general and general > now:
+        g = datetime.fromisoformat(general)
+        why = f"members from {datetime.fromisoformat(priority):%a %-d %b}" if priority and priority > now else ""
+        when = f"{g:%a %-d %b}" + (f", {g:%H:%M}" if "T" in general else "")
+        return sticker(f"On sale {when}", "ahead", why), ["ahead"]
+    if b.get("status") == "announced":
+        return sticker(b.get("note") or "Tickets not on sale yet", "ahead"), ["ahead"]
+    if b.get("status") == "booking" or general:
+        return sticker("Booking now", "booking"), []
+    return None, []
+
+
 def cello_works(ev: dict) -> list[str]:
     texts = [ev["title"].strip(), ev.get("details", "")]
     return [k for k, (_, rx) in CELLO.items() if any(rx.search(t) for t in texts)]
@@ -292,6 +321,10 @@ def pick(page: dict, fans: Fans, composers: Composers, enrich: dict) -> list[dic
                 st.insert(0, sticker("Must see", "must"))
             great = bool(ev.get("must_see")) or (r or 0) >= 4.6
             keys = ["must"] if ev.get("must_see") else []
+            ticket, ticket_keys = booking_sticker(booking_of(ev))
+            if ticket:
+                st.append(ticket)
+                keys += ticket_keys
         if score <= 0:
             continue
         picked.append({**ev, "kind": "run" if is_run(ev) else "event", "score": score,
@@ -422,10 +455,16 @@ def card(item: dict) -> str:
         end = day(item["end"])
         running = day(item["start"]) <= TODAY
         when = f"Now on · until {end:%a %-d %b}" if running else f"From {day(item['start']):%a %-d %b} · until {end:%-d %b}"
+        stub = f"<span>until</span><b>{end.day}</b><span>{end:%b}</span>"
+        months = (item.get("booking") or {}).get("dates")
+        if months:                                   # announced by month only
+            start = day(item["start"])
+            when = f"{months} · exact dates to come"
+            stub = f"<span>from</span><b>{start:%b}</b><span>{start:%Y}</span>"
         cast = f'<p class="cast">With {esc(", ".join(item["cast"]))}</p>' if item.get("cast") else ""
         return f"""
 <li class="card ticket" {attrs}>
-  <div class="stub" aria-hidden="true"><span>until</span><b>{end.day}</b><span>{end:%b}</span></div>
+  <div class="stub" aria-hidden="true">{stub}</div>
   <div class="body">
     <p class="when">{esc(when)}</p>
     <h3>{title_html(item)}</h3>
@@ -467,7 +506,8 @@ def item_list(items: list[dict], by_month: bool = True) -> str:
 def chips(items: list[dict]) -> str:
     labels = {"fan": "♫ Performers you listen to", "top": "♫ Your favourites", "listen": "♫ You listen to", "similar": "≈ Similar to yours",
               "big": "★ Big names", "must": "Must see", "new": "New", "repertory": "Your cinemas",
-              "release": "New releases", **{k: label for k, (label, _) in CELLO.items()}}
+              "release": "New releases", "ahead": "🎟 Book ahead", "soldout": "Sold out",
+              **{k: label for k, (label, _) in CELLO.items()}}
     counts = Counter(k for i in items for k in i.get("keys", []) + (["new"] if i.get("new") else []))
     for i in items:                                      # composer chips use the composer's name
         for s in i.get("stickers", []):

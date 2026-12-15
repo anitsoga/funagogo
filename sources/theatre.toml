@@ -12,6 +12,8 @@
 #   rating_source = "Guardian ★★★★★, Times ★★★★"
 #   details = "One or two lines on what it is."
 #   must_see = true                 # adds a "Must see" sticker
+#   sold_out = true                 # "Sold out · try returns"
+#   on_sale  = "2027-01-20T10:00"   # when general booking opens ("On sale Wed 20 Jan, 10:00")
 #   added   = "2026-12-13"          # when it was added here (drives the New page)
 
 [section]
@@ -46,6 +48,7 @@ cast    = ["Gillian Anderson", "Billy Crudup", "Josh Dylan", "Phoebe Horn"]
 rating  = 4.3
 rating_source = "Telegraph ★★★★★, FT ★★★★★, WhatsOnStage ★★★★★, Time Out ★★★★★, Standard ★★★★, Stage ★★★★, Guardian ★★★, Times ★★★"
 details = "Edward Albee's long night of marital games: a professor and his wife draw a young couple into a drunken battle of words. Marianne Elliott directs, in the round. Sold out; check daily for returns."
+sold_out = true
 must_see = true
 added   = "2026-12-13"
 

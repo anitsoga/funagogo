@@ -114,11 +114,11 @@ def _when(s) -> tuple[str, bool] | None:
 
 
 EVENT_FIELDS = {"title", "start", "end", "url", "venue", "performers", "image",
-                "details", "cast", "rating", "rating_source", "tags"}
+                "details", "cast", "rating", "rating_source", "tags", "booking"}
 
 
 def make_event(title, start, end=None, url="", venue="", performers=(), image="",
-               details="", cast=(), rating=None, rating_source="", tags=()) -> dict | None:
+               details="", cast=(), rating=None, rating_source="", tags=(), booking=None) -> dict | None:
     """Normalise one event. `start`/`end` are (iso, all_day) tuples or ISO strings.
 
     Optional extras, used for ranking and shown on the site:
@@ -126,6 +126,9 @@ def make_event(title, start, end=None, url="", venue="", performers=(), image=""
       cast           famous names in it (theatre, film)
       rating         review score out of 5;  rating_source  where it's from
       tags           e.g. ["musical"]
+      booking        theatre tickets: {"status": "booking" | "sold_out" | "announced",
+                     "general"/"priority": on-sale ISO dates, "note": "Tickets on sale Spring 2027",
+                     "dates": "Jun – Jul 2027" when only months are announced}
     """
     title = _clean(str(title or ""))
     start = _when(start) if isinstance(start, str) else start
@@ -153,6 +156,8 @@ def make_event(title, start, end=None, url="", venue="", performers=(), image=""
         ev["rating_source"] = rating_source
     if tags:
         ev["tags"] = list(tags)
+    if booking:
+        ev["booking"] = dict(booking)
     return ev
 
 

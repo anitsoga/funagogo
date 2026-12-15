@@ -345,3 +345,8 @@ a { color: inherit; text-underline-offset: 3px; }
   .disc .label { width: 36px; height: 36px; }
   .film { grid-template-columns: 40px 1fr; }
 }
+
+/* theatre tickets: when to book */
+.sticker.ahead    { background: #1d7a71; color: #fff; }
+.sticker.booking  { background: transparent; border: 1.5px solid #9c7a52; box-shadow: none; }
+.sticker.soldout  { background: #6f6a63; color: #f5ebd6; }
