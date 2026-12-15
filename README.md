@@ -12,7 +12,7 @@ guides, ranks what it finds against a taste profile, and republishes the site.
 | Jazz & blues | Gigs by favourite or similar artists, plus a short list of legends (and tributes to them) |
 | Night out | Club nights with favourite or similar DJs |
 | Guaranteed greatness | The surest gigs from the four music pages |
-| Theatre | A curated list of plays with great reviews or notable casts |
+| Theatre | A curated list of plays with great reviews or notable casts, plus the Almeida's and Hampstead Theatre's own programmes (no musicals, nothing whose content warnings show violence) |
 | Movies | Independent cinemas' programmes, plus new releases with strong reviews |
 | Other gigs | Any other favourite artist playing in London |
 | New | Picks first seen in the last week |

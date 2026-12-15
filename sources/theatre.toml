@@ -18,6 +18,22 @@
 title = "Theatre"
 intro = "Some good drama without the consequences."
 
+# Theatres whose whole programme is worth a look: every production with dates, minus musicals
+# and anything whose own content warnings show violence (see scanner/readers/_theatre.py).
+[[place]]
+name   = "Almeida Theatre"
+scan   = "https://almeida.co.uk/whats-on/"
+reader = "almeida"
+area   = "Islington"
+link   = "https://almeida.co.uk/"
+
+[[place]]
+name   = "Hampstead Theatre"
+scan   = "https://www.hampsteadtheatre.com/whats-on/"
+reader = "hampstead"
+area   = "Swiss Cottage"
+link   = "https://www.hampsteadtheatre.com/"
+
 [[event]]
 title   = "Who's Afraid of Virginia Woolf?"
 venue   = "@sohoplace"
