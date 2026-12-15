@@ -1,7 +1,7 @@
 # Settings for the whole site.
 
 title   = "funagogo"
-tagline = "London, picked for you: music, theatre and films you'll actually like."
+tagline = "All that is good and fun should be here somewhere."
 timezone = "Europe/London"
 
 # The pages, in menu order. Most have a file in sources/; greatness and new are
