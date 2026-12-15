@@ -3,7 +3,7 @@
 
 [section]
 title = "Other gigs"
-intro = "Everyone else you listen to, playing London."
+intro = "All the other good stuff."
 
 # Every London gig by the artists you listen to (data/artists.json: Spotify + taste.toml
 # + similar artists). Reads Songkick's whole London calendar once per run (~100 pages);

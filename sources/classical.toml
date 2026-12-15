@@ -10,7 +10,7 @@
 
 [section]
 title = "Classical"
-intro = "Concerts with the composers and players you love."
+intro = "Any romantic would do these days."
 
 # Readers for these live in scanner/readers/. Each fetches the concert pages to get the
 # programme (composers + works) into "details" and soloists/conductor into "performers".

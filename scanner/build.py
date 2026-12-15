@@ -37,8 +37,8 @@ SPINES = {"classical": "Classical", "jazz": "Jazz & blues", "nightout": "Night o
           "greatness": "Greatness", "theatre": "Theatre", "movies": "Movies",
           "gigs": "Other gigs", "new": "New"}
 DERIVED = {
-    "greatness": ("Guaranteed greatness", "What your taste says you'll love, and the unmissable."),
-    "new": ("New", "Just announced, and your kind of thing."),
+    "greatness": ("Guaranteed greatness", "Personal favorites."),
+    "new": ("New", "Just announced. Panic accordingly."),
 }
 MUSIC = ("classical", "jazz", "nightout", "gigs")
 ALWAYS_IGNORE = {"various artists", "london", "jazz", "house", "live", "dj", "intro", "unknown artist"}

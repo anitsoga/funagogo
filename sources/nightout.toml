@@ -3,7 +3,7 @@
 
 [section]
 title = "Night out"
-intro = "DJs and club nights worth staying up for."
+intro = "For the people of the night."
 # Gigs at these venues always count as a night out (never "Other gigs").
 clubs = ["fabric", "Phonox", "Venue MOT", "MOT", "Palais", "KOKO", "Number 90", "No90", "FOLD",
          "The Cause", "XOYO", "E1", "Colour Factory", "Corsica Studios", "Studio 9294",
